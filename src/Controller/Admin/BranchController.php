@@ -15,6 +15,7 @@ final class BranchController extends AbstractResourceController
     protected const FORM = BranchType::class;
     protected const RESOURCE = 'admin_branch';
 
+
     protected function createRecord(array $data): Branch
     {
         return new Branch($data['name'], $data['address']);

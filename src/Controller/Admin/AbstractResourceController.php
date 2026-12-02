@@ -33,6 +33,11 @@ abstract class AbstractResourceController extends AbstractController
         'admin_transfer' => 'Transferts',
     ];
 
+    protected function denySiteManagementToLibrarians(): void
+    {
+        $this->denyAccessUnlessGranted('ROLE_ADMIN');
+    }
+
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly FormFactoryInterface $forms,
