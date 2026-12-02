@@ -10,6 +10,23 @@
         {% if work.summary %}<p>{{ work.summary }}</p>{% endif %}
     </header>
 
+    {% if pickupBranches is not empty %}
+        <section class="panel" aria-labelledby="reserve-title">
+            <h2 id="reserve-title">Réserver cette œuvre</h2>
+            <form method="post" action="{{ path('member_reserve', {id: work.id}) }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('member-reserve-' ~ work.id) }}">
+                <label for="pickup-branch">Site de retrait</label>
+                <select id="pickup-branch" name="branch" required>
+                    <option value="">Choisir un site</option>
+                    {% for branch in pickupBranches %}
+                        <option value="{{ branch.id }}">{{ branch.name }}</option>
+                    {% endfor %}
+                </select>
+                <button type="submit">Réserver</button>
+            </form>
+        </section>
+    {% endif %}
+
     <h2>Éditions</h2>
     <div class="edition-grid">
     {% for edition in editions %}

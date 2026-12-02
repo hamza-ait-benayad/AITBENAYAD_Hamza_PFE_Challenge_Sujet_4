@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Service;
 
+use App\Entity\Branch;
 use App\Entity\Copy;
+use App\Entity\Member;
 use App\Entity\Reservation;
 use App\Entity\Work;
 use App\Enum\CopyCondition;
@@ -13,7 +15,6 @@ use App\Repository\ReservationRepository;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 
-/** The caller owns the transaction and flushes the reservation changes. */
 final class ReservationService
 {
     public function __construct(
@@ -22,6 +23,25 @@ final class ReservationService
     ) {
     }
 
+    public function request(Work $work, Member $member, Branch $pickupBranch, \DateTimeImmutable $today): bool
+    {
+        return $this->em->getConnection()->transactional(function () use ($work, $member, $pickupBranch, $today): bool {
+            $queue = $this->lockReservationQueue($work);
+            foreach ($queue as $reservation) {
+                if ($reservation->getMember()->getId() === $member->getId() && !$reservation->isPastPickupDeadline($today)) {
+                    return false;
+                }
+            }
+
+            $this->expireReservations($queue, $today);
+            $this->em->persist(new Reservation($work, $member, $pickupBranch, $today, ReservationStatus::PENDING));
+            $this->em->flush();
+
+            return true;
+        });
+    }
+
+    /** The loan operation owns the transaction and flushes the changes. */
     public function claimForLoan(Copy $copy, int $memberId, \DateTimeImmutable $borrowedOn): bool
     {
         $queue = $this->lockReservationQueue($copy->getEdition()->getWork());

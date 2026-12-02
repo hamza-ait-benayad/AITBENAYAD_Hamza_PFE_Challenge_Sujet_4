@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Entity\Branch;
 use App\Entity\Copy;
 use App\Entity\Edition;
 use App\Entity\Work;
@@ -61,11 +62,14 @@ final class CatalogueController extends AbstractController
             $copiesByEdition[$copy->getEdition()->getId()][] = $copy;
         }
 
+        $isMember = $this->isGranted('ROLE_MEMBER');
+
         return $this->render('catalogue/show.html.twig', [
             'work' => $work,
             'editions' => $editions,
             'copiesByEdition' => $copiesByEdition,
-            'borrowableCopies' => $this->isGranted('ROLE_MEMBER')
+            'pickupBranches' => $isMember ? $em->getRepository(Branch::class)->findBy([], ['name' => 'ASC']) : [],
+            'borrowableCopies' => $isMember
                 ? array_fill_keys($copyRepository->findBorrowableIdsForWork($work), true)
                 : [],
         ]);
