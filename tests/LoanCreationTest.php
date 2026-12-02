@@ -241,13 +241,40 @@ try {
     expect(str_contains($memberHome->getContent(), 'href="/espace-adherent"'), 'Members should be able to open their dashboard from home.');
     $emptyMemberArea = $send($memberSession, '/espace-adherent');
     expect($emptyMemberArea->getStatusCode() === 200 && str_contains($emptyMemberArea->getContent(), 'Vous n’avez aucun prêt en cours.'), 'An empty member dashboard should open.');
+
+    $borrowPath = '/espace-adherent/emprunter/'.$copies[1];
+    $detail = $send($memberSession, '/catalogue/'.$work);
+    expect($detail->getStatusCode() === 200, 'Member catalogue detail should open.');
+    $borrowForm = '/action="'.preg_quote($borrowPath, '/').'"[^>]*>\s*<input[^>]*name="_token" value="([^"]+)"/';
+    expect(preg_match($borrowForm, $detail->getContent(), $borrowToken) === 1, 'The available copy should show a borrowing form.');
+    foreach ([0, 2, 3, 8] as $index) {
+        expect(!str_contains($detail->getContent(), 'action="/espace-adherent/emprunter/'.$copies[$index].'"'), 'An unavailable copy showed a borrowing form.');
+    }
+    expect($send($anonymous, $borrowPath, 'POST')->getStatusCode() === 302, 'Borrowing requires login.');
+    expect($send($memberSession, $borrowPath, 'POST', ['_token' => 'invalid'])->getStatusCode() === 403, 'Borrowing requires a valid CSRF token.');
+    $borrow = $send($memberSession, $borrowPath, 'POST', ['_token' => $borrowToken[1], 'member' => $members[0]]);
+    expect($borrow->getStatusCode() === 303 && $borrow->headers->get('Location') === '/espace-adherent', 'Successful borrowing should open the member dashboard.');
+    $borrowed = $db->fetchAssociative('SELECT id, member_id, due_on FROM loan WHERE copy_id = ?', [$copies[1]]);
+    expect($borrowed !== false && (int) $borrowed['member_id'] === $members[4], 'Borrowing should use the linked member account.');
+    $memberDashboard = $send($memberSession, '/espace-adherent')->getContent();
+    $dueOn = (new DateTimeImmutable($borrowed['due_on']))->format('d/m/Y');
+    expect(str_contains($memberDashboard, "TEST-$suffix-1") && str_contains($memberDashboard, 'À rendre le '.$dueOn), 'The new loan and its due date should appear in the dashboard.');
+    expect($service->recordReturn((int) $borrowed['id'], new DateTimeImmutable('today')) === true, 'The test loan should be returned before the staff flow.');
+
     expect(preg_match('/name="_csrf_token" value="([^"]+)"/', $memberHome->getContent(), $logoutToken) === 1, 'Logout token missing.');
     expect($send($memberSession, '/deconnexion', 'POST', ['_csrf_token' => $logoutToken[1]])->getStatusCode() === 302, 'Logout should redirect.');
     expect($send($memberSession, '/admin')->getStatusCode() === 302, 'Logged-out users should be prompted to sign in.');
-    expect($send($login('ADMIN'), '/admin/subscription-plan')->getStatusCode() === 200, 'Administrators should manage subscription plans.');
+    $adminSession = $login('ADMIN');
+    foreach (['/admin/subscription-plan', '/admin/branch', '/admin/statistiques', '/admin/comptes', '/admin/comptes/nouveau'] as $path) {
+        expect($send($adminSession, $path)->getStatusCode() === 200, 'Administrator screen should open: '.$path);
+    }
     $session = $login('LIBRARIAN');
     expect($send($session, '/admin/subscription-plan')->getStatusCode() === 403, 'Librarians should not manage subscription plans.');
     expect($send($session, '/espace-adherent')->getStatusCode() === 403, 'Staff accounts should not access the member area.');
+    expect($send($session, $borrowPath, 'POST')->getStatusCode() === 403, 'Staff accounts should not borrow through the member interface.');
+    foreach (['/admin/branch', '/admin/statistiques', '/admin/comptes'] as $path) {
+        expect($send($session, $path)->getStatusCode() === 403, 'Administrator screen should reject librarian access: '.$path);
+    }
     $request = Request::create('/admin/loan/nouveau');
     attachSession($request, $session);
     $response = $kernel->handle($request);
@@ -377,8 +404,8 @@ try {
         'copy_id' => $copies[7], 'member_id' => $members[4],
         'borrowed_on' => '9971-12-31', 'due_on' => '9972-01-14', 'returned_on' => '9972-01-01',
     ]);
-    $response = $send($session, '/admin/statistiques?year=9971');
-    expect($response->getStatusCode() === 200, 'Staff statistics should open.');
+    $response = $send($adminSession, '/admin/statistiques?year=9971');
+    expect($response->getStatusCode() === 200, 'Administrator statistics should open.');
     [$turnoverAndRanking, $neverBorrowed] = explode('id="never-borrowed"', $response->getContent(), 2);
     expect(str_contains($turnoverAndRanking, '1 prêt commencé en 9971'), 'Rotation should count loans by their start date.');
     expect(str_contains($turnoverAndRanking, $catalogueLink), 'Ranking should include the borrowed work.');
