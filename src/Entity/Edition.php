@@ -13,21 +13,80 @@ class Edition
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
-    public ?int $id = null;
+    private ?int $id = null;
+
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(name: 'work_id', nullable: false)]
+    private Work $work;
+
+    #[ORM\Column(name: 'publisher', type: 'string', length: 120)]
+    private string $publisher;
+
+    #[ORM\Column(name: 'publication_year', type: 'integer')]
+    private int $publicationYear;
+
+    #[ORM\Column(name: 'isbn', type: 'string', length: 13, unique: true, nullable: true)]
+    private ?string $isbn;
 
     public function __construct(
-        #[ORM\ManyToOne]
-        #[ORM\JoinColumn(name: 'work_id', nullable: false)]
-        public Work $work,
-
-        #[ORM\Column(name: 'publisher', type: 'string', length: 120)]
-        public string $publisher,
-
-        #[ORM\Column(name: 'publication_year', type: 'integer')]
-        public int $publicationYear,
-
-        #[ORM\Column(name: 'isbn', type: 'string', length: 13, unique: true, nullable: true)]
-        public ?string $isbn,
+        Work $work,
+        string $publisher,
+        int $publicationYear,
+        ?string $isbn,
     ) {
+        $this->setWork($work);
+        $this->setPublisher($publisher);
+        $this->setPublicationYear($publicationYear);
+        $this->setIsbn($isbn);
+    }
+
+    public function getId(): ?int
+    {
+        return $this->id;
+    }
+
+    public function getWork(): Work
+    {
+        return $this->work;
+    }
+
+    public function setWork(Work $work): void
+    {
+        $this->work = $work;
+    }
+
+    public function getPublisher(): string
+    {
+        return $this->publisher;
+    }
+
+    public function setPublisher(string $publisher): void
+    {
+        $publisher = trim($publisher);
+        if ($publisher === '') {
+            throw new \InvalidArgumentException('L’éditeur est obligatoire.');
+        }
+
+        $this->publisher = $publisher;
+    }
+
+    public function getPublicationYear(): int
+    {
+        return $this->publicationYear;
+    }
+
+    public function setPublicationYear(int $publicationYear): void
+    {
+        $this->publicationYear = $publicationYear;
+    }
+
+    public function getIsbn(): ?string
+    {
+        return $this->isbn;
+    }
+
+    public function setIsbn(?string $isbn): void
+    {
+        $this->isbn = $isbn;
     }
 }

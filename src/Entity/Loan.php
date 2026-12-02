@@ -4,34 +4,90 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use App\Repository\LoanRepository;
 use Doctrine\ORM\Mapping as ORM;
 
-#[ORM\Entity]
+#[ORM\Entity(repositoryClass: LoanRepository::class)]
 #[ORM\Table(name: 'loan')]
 class Loan
 {
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
-    public ?int $id = null;
+    private ?int $id = null;
+
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(name: 'copy_id', nullable: false)]
+    private Copy $copy;
+
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(name: 'member_id', nullable: false)]
+    private Member $member;
+
+    #[ORM\Column(name: 'borrowed_on', type: 'date_immutable')]
+    private \DateTimeImmutable $borrowedOn;
+
+    #[ORM\Column(name: 'due_on', type: 'date_immutable')]
+    private \DateTimeImmutable $dueOn;
+
+    #[ORM\Column(name: 'returned_on', type: 'date_immutable', nullable: true)]
+    private ?\DateTimeImmutable $returnedOn;
 
     public function __construct(
-        #[ORM\ManyToOne]
-        #[ORM\JoinColumn(name: 'copy_id', nullable: false)]
-        public Copy $copy,
-
-        #[ORM\ManyToOne]
-        #[ORM\JoinColumn(name: 'member_id', nullable: false)]
-        public Member $member,
-
-        #[ORM\Column(name: 'borrowed_on', type: 'date_immutable')]
-        public \DateTimeImmutable $borrowedOn,
-
-        #[ORM\Column(name: 'due_on', type: 'date_immutable')]
-        public \DateTimeImmutable $dueOn,
-
-        #[ORM\Column(name: 'returned_on', type: 'date_immutable', nullable: true)]
-        public ?\DateTimeImmutable $returnedOn,
+        Copy $copy,
+        Member $member,
+        \DateTimeImmutable $borrowedOn,
+        \DateTimeImmutable $dueOn,
+        ?\DateTimeImmutable $returnedOn,
     ) {
+        $this->copy = $copy;
+        $this->member = $member;
+        $this->borrowedOn = $borrowedOn;
+        $this->dueOn = $dueOn;
+        $this->returnedOn = $returnedOn;
+    }
+
+    public function getId(): ?int
+    {
+        return $this->id;
+    }
+
+    public function getCopy(): Copy
+    {
+        return $this->copy;
+    }
+
+    public function getMember(): Member
+    {
+        return $this->member;
+    }
+
+    public function getBorrowedOn(): \DateTimeImmutable
+    {
+        return $this->borrowedOn;
+    }
+
+    public function getDueOn(): \DateTimeImmutable
+    {
+        return $this->dueOn;
+    }
+
+    public function getReturnedOn(): ?\DateTimeImmutable
+    {
+        return $this->returnedOn;
+    }
+
+    public function recordReturn(\DateTimeImmutable $returnedOn): bool
+    {
+        if ($this->returnedOn !== null) {
+            return false;
+        }
+        if ($returnedOn < $this->borrowedOn) {
+            throw new \InvalidArgumentException('Le retour précède l’emprunt.');
+        }
+
+        $this->returnedOn = $returnedOn;
+
+        return true;
     }
 }

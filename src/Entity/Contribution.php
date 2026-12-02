@@ -14,19 +14,61 @@ class Contribution
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
-    public ?int $id = null;
+    private ?int $id = null;
+
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(name: 'work_id', nullable: false)]
+    private Work $work;
+
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(name: 'contributor_id', nullable: false)]
+    private Contributor $contributor;
+
+    #[ORM\Column(name: 'role', type: 'string', length: 30, enumType: ContributionRole::class)]
+    private ContributionRole $role;
 
     public function __construct(
-        #[ORM\ManyToOne]
-        #[ORM\JoinColumn(name: 'work_id', nullable: false)]
-        public Work $work,
-
-        #[ORM\ManyToOne]
-        #[ORM\JoinColumn(name: 'contributor_id', nullable: false)]
-        public Contributor $contributor,
-
-        #[ORM\Column(name: 'role', type: 'string', length: 30, enumType: ContributionRole::class)]
-        public ContributionRole $role,
+        Work $work,
+        Contributor $contributor,
+        ContributionRole $role,
     ) {
+        $this->setWork($work);
+        $this->setContributor($contributor);
+        $this->setRole($role);
+    }
+
+    public function getId(): ?int
+    {
+        return $this->id;
+    }
+
+    public function getWork(): Work
+    {
+        return $this->work;
+    }
+
+    public function setWork(Work $work): void
+    {
+        $this->work = $work;
+    }
+
+    public function getContributor(): Contributor
+    {
+        return $this->contributor;
+    }
+
+    public function setContributor(Contributor $contributor): void
+    {
+        $this->contributor = $contributor;
+    }
+
+    public function getRole(): ContributionRole
+    {
+        return $this->role;
+    }
+
+    public function setRole(ContributionRole $role): void
+    {
+        $this->role = $role;
     }
 }

@@ -13,11 +13,33 @@ class Contributor
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
-    public ?int $id = null;
+    private ?int $id = null;
 
-    public function __construct(
-        #[ORM\Column(name: 'name', type: 'string', length: 150)]
-        public string $name,
-    ) {
+    #[ORM\Column(name: 'name', type: 'string', length: 150)]
+    private string $name;
+
+    public function __construct(string $name)
+    {
+        $this->setName($name);
+    }
+
+    public function getId(): ?int
+    {
+        return $this->id;
+    }
+
+    public function getName(): string
+    {
+        return $this->name;
+    }
+
+    public function setName(string $name): void
+    {
+        $name = trim($name);
+        if ($name === '') {
+            throw new \InvalidArgumentException('Le nom du contributeur est obligatoire.');
+        }
+
+        $this->name = $name;
     }
 }
