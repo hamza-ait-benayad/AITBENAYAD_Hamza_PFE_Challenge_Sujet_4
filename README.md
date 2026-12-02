@@ -29,7 +29,7 @@ Arrêtez MySQL avec `docker compose stop`. Les données restent dans le volume D
 
 ## Essayer le niveau 1
 
-Ouvrez le back-office à l’adresse `http://127.0.0.1:8000/admin`. Le jeu de démonstration charge 240 œuvres, 280 éditions et 360 exemplaires pour deux sites, ainsi que 60 adhérents et 90 prêts, dont 30 en cours. La commande de chargement laisse les données en place si la base est déjà peuplée.
+Ouvrez le back-office à l’adresse `http://127.0.0.1:8000/admin` après avoir créé un compte bibliothécaire ou administrateur. Le jeu de démonstration charge 240 œuvres, 280 éditions et 360 exemplaires pour deux sites, ainsi que 60 adhérents et 90 prêts, dont 30 en cours. La commande de chargement laisse les données en place si la base est déjà peuplée.
 
 Dans **Prêts**, utilisez **Ajouter** pour choisir un exemplaire, un adhérent et la date d’emprunt. L’application calcule l’échéance d’après la formule de l’adhérent et refuse l’emprunt si son quota est atteint ou si l’exemplaire est indisponible. Pour clôturer un prêt actif, cliquez sur **Enregistrer le retour** et renseignez la date. Un prêt clôturé propose l’action **Consulter**.
 
@@ -43,4 +43,17 @@ Sur la fiche d’un prêt actif, **Prolonger le prêt** ajoute la durée de la f
 
 À la clôture d’un prêt, indiquez la date du retour ou du constat de perte et, si nécessaire, l’état de l’exemplaire. La fiche du prêt clôturé affiche la pénalité de retard calculée à 1 MAD par jour calendaire après l’échéance.
 
-Exécutez `php tests/LoanCreationTest.php` sur une base MySQL locale migrée pour vérifier les formulaires, les prêts concurrents, les retours, la file d’attente, les prolongations et les pénalités. Le test crée et nettoie ses propres données. Le back-office est destiné au développement local jusqu’à l’ajout des comptes et des rôles au niveau 3.
+Exécutez `php tests/LoanCreationTest.php` sur une base MySQL locale migrée pour vérifier les droits d’accès, les formulaires, les prêts concurrents, les retours, la file d’attente, les prolongations et les pénalités. Le test crée et nettoie ses propres données.
+
+## Comptes et rôles
+
+Après la migration, créez vos comptes depuis le terminal. La commande demande le mot de passe et sa confirmation sans les afficher.
+
+```powershell
+php bin/console app:create-account admin@example.test admin
+php bin/console app:create-account bibliothecaire@example.test librarian
+# Remplacez 42 par l’identifiant d’un adhérent existant.
+php bin/console app:create-account adherent@example.test member --member-id=42
+```
+
+La connexion se fait via `/connexion`. Le catalogue reste public. Les bibliothécaires accèdent au back-office et les administrateurs peuvent aussi gérer les formules d’abonnement. Les adhérents peuvent se connecter avec leur compte lié à leur fiche.
