@@ -43,14 +43,44 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         return $this->email;
     }
 
+    public function getEmail(): string
+    {
+        return $this->email;
+    }
+
     public function getRoles(): array
     {
         return [$this->role->value];
     }
 
+    public function getRole(): AccountRole
+    {
+        return $this->role;
+    }
+
+    public function getId(): ?int
+    {
+        return $this->id;
+    }
+
     public function getMember(): ?Member
     {
         return $this->member;
+    }
+
+    public function setEmail(string $email): void
+    {
+        $this->email = strtolower(trim($email));
+    }
+
+    public function setRole(AccountRole $role): void
+    {
+        $this->role = $role;
+    }
+
+    public function setMember(?Member $member): void
+    {
+        $this->member = $member;
     }
 
     public function getPassword(): string

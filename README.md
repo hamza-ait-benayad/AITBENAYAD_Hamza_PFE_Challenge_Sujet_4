@@ -58,7 +58,9 @@ php bin/console app:create-account bibliothecaire@example.test librarian
 php bin/console app:create-account adherent@example.test member --member-id=42
 ```
 
-La connexion se fait via `/connexion`. Le catalogue reste public. Les bibliothécaires accèdent au back-office et les administrateurs peuvent aussi gérer les formules d’abonnement. Les adhérents peuvent se connecter avec leur compte lié à leur fiche.
+La connexion se fait via `/connexion`. Le catalogue reste public. Les bibliothécaires gèrent le catalogue, les adhérents, les prêts, les retours, les prolongations, les réservations, les transferts et les pénalités. Les administrateurs disposent en plus de la gestion des comptes et des rôles, des sites, des formules et des statistiques. Les adhérents peuvent se connecter avec leur compte lié à leur fiche.
+
+Dans **Comptes et rôles**, un administrateur peut créer un compte, modifier son rôle ou remplacer son mot de passe. Un compte adhérent doit être lié à une fiche adhérent. Les écrans de gestion des sites, des formules et des statistiques sont réservés aux administrateurs.
 
 Dans `/catalogue`, recherchez une œuvre par titre, nom de contributeur ou ISBN. Le filtre par support et la recherche peuvent être combinés. Les résultats sont affichés par pages de 25 œuvres.
 

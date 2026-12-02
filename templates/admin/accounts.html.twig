@@ -1,0 +1,27 @@
+{% extends 'admin/base.html.twig' %}
+
+{% block content %}
+    <div class="page-heading">
+        <h1>{{ title }}</h1>
+        <a class="button" href="{{ path('admin_account_new') }}">+ Créer un compte</a>
+    </div>
+    {% if accounts %}
+        <div class="table-wrapper">
+            <table>
+                <thead><tr><th>Adresse e-mail</th><th>Rôle</th><th>Fiche adhérent</th><th>Action</th></tr></thead>
+                <tbody>
+                    {% for account in accounts %}
+                        <tr>
+                            <td>{{ account.userIdentifier }}</td>
+                            <td>{{ account.role.label }}</td>
+                            <td>{{ account.member ? account.member.fullName : '—' }}</td>
+                            <td><a href="{{ path('admin_account_edit', {id: account.id}) }}">Modifier</a></td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="empty-state">Aucun compte utilisateur.</p>
+    {% endif %}
+{% endblock %}

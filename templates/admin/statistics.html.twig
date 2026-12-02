@@ -8,10 +8,10 @@
         <button type="submit">Afficher</button>
     </form>
 
-    <section aria-labelledby="turnover">
+    <section class="panel" aria-labelledby="turnover">
         <h2 id="turnover">Taux de rotation</h2>
         {% if turnover is not null %}
-            <p><strong>{{ turnover|number_format(2, ',', ' ') }}</strong> prêts par exemplaire.</p>
+            <p><strong class="metric">{{ turnover|number_format(2, ',', ' ') }}</strong> prêts par exemplaire.</p>
             <p>{{ loanCount }} {{ loanCount == 1 ? 'prêt commencé' : 'prêts commencés' }} en {{ year }} pour {{ copyCount }} {{ copyCount == 1 ? 'exemplaire enregistré' : 'exemplaires enregistrés' }} aujourd’hui.</p>
         {% else %}
             <p>Aucun exemplaire enregistré. Le taux de rotation ne peut pas être calculé.</p>

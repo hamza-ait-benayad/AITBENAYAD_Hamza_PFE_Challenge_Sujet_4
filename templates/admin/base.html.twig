@@ -1,54 +1,53 @@
-<!doctype html>
-<html lang="fr">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ title }} · Réseau de médiathèques</title>
-    <style>
-        body { margin: 0; color: #172724; background: #f5f7f5; font: 1rem/1.5 system-ui, sans-serif; }
-        header { padding: 1rem clamp(1rem, 4vw, 3rem); color: white; background: #17443c; }
-        header a { color: inherit; }
-        nav { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin-top: .75rem; }
-        nav [aria-current] { font-weight: 700; }
-        main { max-width: 76rem; margin: auto; padding: 1.5rem clamp(1rem, 4vw, 3rem); }
-        a { color: #14594d; }
-        .table-wrapper { overflow: auto; }
-        table { width: 100%; border-collapse: collapse; background: white; text-align: left; }
-        th, td { padding: .65rem .8rem; border-bottom: 1px solid #dce5df; vertical-align: top; }
-        th { background: #e6efe9; }
-        form { max-width: 36rem; padding: 1.25rem; border: 1px solid #dce5df; background: white; }
-        label { display: block; font-weight: 600; }
-        input, select, textarea { box-sizing: border-box; width: 100%; margin: .25rem 0; padding: .5rem; font: inherit; }
-        input[type="checkbox"] { width: auto; }
-        button, .button { display: inline-block; padding: .5rem .85rem; border: 0; border-radius: .25rem; background: #17443c; color: white; font: inherit; text-decoration: none; cursor: pointer; }
-        form ul { color: #9a2020; }
-        form > div > div { margin-bottom: 1rem; }
-        .flash-success { color: #14594d; }
-        .flash-error { color: #9a2020; }
-        .pagination { display: flex; gap: 1rem; align-items: center; margin-top: 1rem; }
-    </style>
-</head>
-<body>
-<header>
-    <a href="{{ path('app_home') }}">Réseau de médiathèques</a>
-    <nav aria-label="Gestion">
-        <a href="{{ path('admin_statistics') }}"{% if resource == 'admin_statistics' %} aria-current="page"{% endif %}>Statistiques</a>
-        <a href="{{ path('admin_catalogue_import') }}"{% if resource == 'admin_catalogue_import' %} aria-current="page"{% endif %}>Importer par ISBN</a>
-        {% for route, label in resources %}
-            {% if route != 'admin_subscription_plan' or is_granted('ROLE_ADMIN') %}
-                <a href="{{ path(route ~ '_index') }}"{% if route == resource %} aria-current="page"{% endif %}>{{ label }}</a>
-            {% endif %}
-        {% endfor %}
-    </nav>
-</header>
-<main>
-    {% for message in app.flashes('success') %}
-        <p class="flash-success" role="status">{{ message }}</p>
-    {% endfor %}
-    {% for message in app.flashes('error') %}
-        <p class="flash-error" role="alert">{{ message }}</p>
-    {% endfor %}
-    {% block content %}{% endblock %}
-</main>
-</body>
-</html>
+{% extends 'layout.html.twig' %}
+
+{% block title %}{{ title }}{% endblock %}
+{% block body_class %}admin-site{% endblock %}
+{% block body %}
+    <div class="admin-shell">
+        <aside class="admin-sidebar">
+            <a class="brand" href="{{ path('admin_home') }}"><span class="brand-mark" aria-hidden="true">M</span> Médiathèque</a>
+            <nav class="admin-nav" aria-label="Gestion">
+                <div class="nav-group">
+                    <h2>Circulation</h2>
+                    {% for key in ['admin_loan', 'admin_reservation', 'admin_transfer', 'admin_member'] %}
+                        <a href="{{ path(key ~ '_index') }}"{% if resource == key %} aria-current="page"{% endif %}>{{ resources[key] }}</a>
+                    {% endfor %}
+                </div>
+                <div class="nav-group">
+                    <h2>Collections</h2>
+                    {% for key in ['admin_work', 'admin_edition', 'admin_copy', 'admin_contributor', 'admin_contribution'] %}
+                        <a href="{{ path(key ~ '_index') }}"{% if resource == key %} aria-current="page"{% endif %}>{{ resources[key] }}</a>
+                    {% endfor %}
+                    <a href="{{ path('admin_catalogue_import') }}"{% if resource == 'admin_catalogue_import' %} aria-current="page"{% endif %}>Importer par ISBN</a>
+                </div>
+                <div class="nav-group">
+                    <h2>Réseau</h2>
+                    {% if is_granted('ROLE_ADMIN') %}
+                        <a href="{{ path('admin_branch_index') }}"{% if resource == 'admin_branch' %} aria-current="page"{% endif %}>{{ resources.admin_branch }}</a>
+                        <a href="{{ path('admin_subscription_plan_index') }}"{% if resource == 'admin_subscription_plan' %} aria-current="page"{% endif %}>{{ resources.admin_subscription_plan }}</a>
+                        <a href="{{ path('admin_account_index') }}"{% if resource == 'admin_account' %} aria-current="page"{% endif %}>Comptes et rôles</a>
+                        <a href="{{ path('admin_statistics') }}"{% if resource == 'admin_statistics' %} aria-current="page"{% endif %}>Statistiques</a>
+                    {% endif %}
+                </div>
+            </nav>
+        </aside>
+        <div class="admin-workspace">
+            <header class="admin-header">
+                <span class="admin-role">{{ is_granted('ROLE_ADMIN') ? 'Administration' : 'Bibliothécaire' }}</span>
+                <div class="actions">
+                    <a href="{{ path('catalogue_index') }}">Catalogue public <span aria-hidden="true">↗</span></a>
+                    {% include '_logout.html.twig' %}
+                </div>
+            </header>
+            <main class="admin-main" id="main-content" tabindex="-1">
+                {% for message in app.flashes('success') %}
+                    <p class="flash-success" role="status">{{ message }}</p>
+                {% endfor %}
+                {% for message in app.flashes('error') %}
+                    <p class="flash-error" role="alert">{{ message }}</p>
+                {% endfor %}
+                {% block content %}{% endblock %}
+            </main>
+        </div>
+    </div>
+{% endblock %}

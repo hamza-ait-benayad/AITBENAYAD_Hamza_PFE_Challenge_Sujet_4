@@ -1,8 +1,10 @@
 {% extends 'admin/base.html.twig' %}
 
 {% block content %}
-    <h1>{{ title }}</h1>
-    <p><a class="button" href="{{ path(resource ~ '_new') }}">Ajouter</a></p>
+    <div class="page-heading">
+        <h1>{{ title }}</h1>
+        <a class="button" href="{{ path(resource ~ '_new') }}"><span aria-hidden="true">+</span> Ajouter</a>
+    </div>
     {% if rows %}
         <div class="table-wrapper">
             <table>
@@ -29,7 +31,7 @@
             </table>
         </div>
     {% else %}
-        <p>Aucun enregistrement.</p>
+        <p class="empty-state">Aucun enregistrement.</p>
     {% endif %}
     {% if lastPage > 1 %}
         <nav class="pagination" aria-label="Pagination">
