@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Form\Admin;
 
+use App\Entity\Member;
 use App\Entity\SubscriptionPlan;
 use Symfony\Component\Form\Extension\Core\Type\EmailType;
 use Symfony\Component\Form\FormBuilderInterface;
@@ -22,6 +23,7 @@ final class MemberType extends AbstractResourceType
                     $context->buildViolation('Saisissez une adresse e-mail valide.')->addViolation();
                 }
             }),
+            $this->unique(Member::class, 'email', $options['record_id'], 'Cette adresse e-mail est déjà utilisée.'),
         ]);
         self::date($builder, 'joinedOn', 'Date d’inscription');
     }

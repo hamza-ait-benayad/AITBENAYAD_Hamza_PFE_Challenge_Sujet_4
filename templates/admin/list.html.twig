@@ -1,0 +1,41 @@
+{% extends 'admin/base.html.twig' %}
+
+{% block content %}
+    <h1>{{ title }}</h1>
+    <p><a class="button" href="{{ path(resource ~ '_new') }}">Ajouter</a></p>
+    {% if rows %}
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        {% for label in columns %}<th scope="col">{{ label }}</th>{% endfor %}
+                        <th scope="col">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in rows %}
+                        <tr>
+                            {% for field in columns|keys %}<td>{{ row[field] ?? '—' }}</td>{% endfor %}
+                            <td>
+                                {% if resource == 'admin_loan' %}
+                                    <a href="{{ path('admin_loan_return', {id: row.id}) }}">{{ row.returnedOn ? 'Consulter' : 'Enregistrer le retour' }}</a>
+                                {% else %}
+                                    <a href="{{ path(resource ~ '_edit', {id: row.id}) }}" aria-label="Modifier la fiche {{ row.id }}">Modifier</a>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p>Aucun enregistrement.</p>
+    {% endif %}
+    {% if lastPage > 1 %}
+        <nav class="pagination" aria-label="Pagination">
+            {% if page > 1 %}<a href="{{ path(resource ~ '_index', {page: page - 1}) }}">Précédente</a>{% endif %}
+            <span>Page {{ page }} sur {{ lastPage }}</span>
+            {% if page < lastPage %}<a href="{{ path(resource ~ '_index', {page: page + 1}) }}">Suivante</a>{% endif %}
+        </nav>
+    {% endif %}
+{% endblock %}

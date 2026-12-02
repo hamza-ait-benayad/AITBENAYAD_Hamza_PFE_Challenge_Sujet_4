@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Form\Admin;
 
 use Doctrine\ORM\EntityRepository;
+use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\CallbackTransformer;
@@ -13,10 +14,36 @@ use Symfony\Component\Form\Extension\Core\Type\DateType;
 use Symfony\Component\Form\Extension\Core\Type\EnumType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
+use Symfony\Component\OptionsResolver\OptionsResolver;
 use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 abstract class AbstractResourceType extends AbstractType
 {
+    public function __construct(private readonly ManagerRegistry $doctrine)
+    {
+    }
+
+    public function configureOptions(OptionsResolver $resolver): void
+    {
+        $resolver->setDefault('record_id', null);
+        $resolver->setAllowedTypes('record_id', ['null', 'int']);
+    }
+
+    protected function unique(string $class, string $field, ?int $id, string $message): Assert\Callback
+    {
+        return new Assert\Callback(function (?string $value, ExecutionContextInterface $context) use ($class, $field, $id, $message): void {
+            if ($value === null || $value === '') {
+                return;
+            }
+
+            $match = $this->doctrine->getRepository($class)->findOneBy([$field => $value]);
+            if ($match !== null && $match->getId() !== $id) {
+                $context->buildViolation($message)->addViolation();
+            }
+        });
+    }
+
     protected static function text(FormBuilderInterface $builder, string $name, string $label, int $max, bool $required = true, string $type = TextType::class, array $constraints = []): void
     {
         if ($required) {
@@ -58,7 +85,7 @@ abstract class AbstractResourceType extends AbstractType
         ));
     }
 
-    protected static function date(FormBuilderInterface $builder, string $name, string $label, bool $required = true): void
+    protected static function date(FormBuilderInterface $builder, string $name, string $label, bool $required = true, bool $disabled = false): void
     {
         $constraints = [new Assert\GreaterThanOrEqual(new \DateTimeImmutable('1000-01-01'), message: 'Saisissez une date valide.')];
         if ($required) {
@@ -70,6 +97,7 @@ abstract class AbstractResourceType extends AbstractType
             'widget' => 'single_text',
             'input' => 'datetime_immutable',
             'required' => $required,
+            'disabled' => $disabled,
             'invalid_message' => 'Saisissez une date valide.',
             'constraints' => $constraints,
         ]);
@@ -90,11 +118,12 @@ abstract class AbstractResourceType extends AbstractType
         ));
     }
 
-    protected static function entity(FormBuilderInterface $builder, string $name, string $label, string $class): void
+    protected static function entity(FormBuilderInterface $builder, string $name, string $label, string $class, bool $disabled = false): void
     {
         $builder->add($name, EntityType::class, [
             'label' => $label,
             'class' => $class,
+            'disabled' => $disabled,
             'choice_label' => self::recordLabel(...),
             'query_builder' => static fn (EntityRepository $repository) => $repository->createQueryBuilder('record')->orderBy('record.id', 'ASC'),
             'placeholder' => 'Choisir…',
@@ -118,9 +147,14 @@ abstract class AbstractResourceType extends AbstractType
     public static function recordLabel(object $item): string
     {
         return match (true) {
-            $item instanceof \App\Entity\Edition => $item->work->title.' · '.$item->publisher.' · '.$item->publicationYear,
-            $item instanceof \App\Entity\Copy => $item->barcode.' · '.$item->edition->work->title,
-            default => $item->name ?? $item->title ?? $item->fullName ?? '#'.$item->id,
+            $item instanceof \App\Entity\Branch,
+            $item instanceof \App\Entity\Contributor,
+            $item instanceof \App\Entity\SubscriptionPlan => $item->getName(),
+            $item instanceof \App\Entity\Work => $item->getTitle(),
+            $item instanceof \App\Entity\Member => $item->getFullName(),
+            $item instanceof \App\Entity\Edition => $item->getWork()->getTitle().' · '.$item->getPublisher().' · '.$item->getPublicationYear(),
+            $item instanceof \App\Entity\Copy => $item->getBarcode().' · '.$item->getEdition()->getWork()->getTitle(),
+            default => '#'.$item->getId(),
         };
     }
 

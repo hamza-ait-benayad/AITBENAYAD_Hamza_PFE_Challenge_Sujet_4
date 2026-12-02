@@ -24,6 +24,7 @@ final class TransferType extends AbstractResourceType
 
     public function configureOptions(OptionsResolver $resolver): void
     {
+        parent::configureOptions($resolver);
         $resolver->setDefault('constraints', [new Callback(self::validateDates(...))]);
     }
 

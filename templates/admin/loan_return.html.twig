@@ -1,0 +1,25 @@
+{% extends 'admin/base.html.twig' %}
+
+{% block content %}
+    <p><a href="{{ path('admin_loan_index') }}">Retour à la liste</a></p>
+    <h1>{{ loan.returnedOn ? 'Retour enregistré' : 'Enregistrer le retour' }}</h1>
+    <dl>
+        <dt>Exemplaire</dt>
+        <dd>{{ loan.copy.barcode }} · {{ loan.copy.edition.work.title }}</dd>
+        <dt>Adhérent</dt>
+        <dd>{{ loan.member.fullName }}</dd>
+        <dt>Date d’emprunt</dt>
+        <dd>{{ loan.borrowedOn|date('d/m/Y') }}</dd>
+        {% if loan.returnedOn %}
+            <dt>Date de retour</dt>
+            <dd>{{ loan.returnedOn|date('d/m/Y') }}</dd>
+        {% endif %}
+    </dl>
+    {% if not loan.returnedOn %}
+        {{ form_start(form) }}
+            {{ form_errors(form) }}
+            {{ form_widget(form) }}
+            <button type="submit">Enregistrer le retour</button>
+        {{ form_end(form) }}
+    {% endif %}
+{% endblock %}

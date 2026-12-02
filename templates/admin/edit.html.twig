@@ -1,0 +1,14 @@
+{% extends 'admin/base.html.twig' %}
+
+{% block content %}
+    <p><a href="{{ path(resource ~ '_index') }}">Retour à la liste</a></p>
+    <h1>{{ title }} · {{ id is null ? 'Ajouter' : 'Modifier' }}</h1>
+    {% if resource == 'admin_loan' and id is null %}
+        <p>La date d’échéance est calculée selon la formule de l’adhérent.</p>
+    {% endif %}
+    {{ form_start(form) }}
+        {{ form_errors(form) }}
+        {{ form_widget(form) }}
+        <button type="submit">Enregistrer</button>
+    {{ form_end(form) }}
+{% endblock %}
