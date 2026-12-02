@@ -1,0 +1,34 @@
+{% extends 'catalogue/base.html.twig' %}
+
+{% block title %}{{ work.title }}{% endblock %}
+
+{% block content %}
+    <p><a href="{{ path('catalogue_index') }}">Retour au catalogue</a></p>
+    <h1>{{ work.title }}</h1>
+    <p>{{ work.format.label }}</p>
+    {% if work.summary %}
+        <p>{{ work.summary }}</p>
+    {% endif %}
+
+    <h2>Éditions</h2>
+    {% for edition in editions %}
+        <section>
+            <h3>{{ edition.publisher }} ({{ edition.publicationYear }})</h3>
+            {% if edition.isbn %}
+                <p>ISBN {{ edition.isbn }}</p>
+            {% endif %}
+            {% set copies = copiesByEdition[edition.id] ?? [] %}
+            {% if copies is empty %}
+                <p>Aucun exemplaire pour cette édition.</p>
+            {% else %}
+                <ul>
+                    {% for copy in copies %}
+                        <li>{{ copy.branch.name }} ({{ copy.branch.address }}) · Exemplaire {{ copy.barcode }}</li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        </section>
+    {% else %}
+        <p>Aucune édition enregistrée pour cette œuvre.</p>
+    {% endfor %}
+{% endblock %}

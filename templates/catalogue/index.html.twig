@@ -1,0 +1,15 @@
+{% extends 'catalogue/base.html.twig' %}
+
+{% block content %}
+    <p><a href="{{ path('app_home') }}">Retour à l’accueil</a></p>
+    <h1>Catalogue</h1>
+    {% if works is empty %}
+        <p>Le catalogue ne contient encore aucune œuvre.</p>
+    {% else %}
+        <ul>
+            {% for work in works %}
+                <li><a href="{{ path('catalogue_show', {id: work.id}) }}">{{ work.title }}</a></li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+{% endblock %}
