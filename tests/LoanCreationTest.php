@@ -1,0 +1,235 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Entity\Copy;
+use App\Entity\Loan;
+use App\Entity\Member;
+use App\Entity\SubscriptionPlan;
+use App\Enum\CopyCondition;
+use App\Kernel;
+use App\Service\LoanService;
+use App\Exception\LoanRejected;
+use Doctrine\DBAL\Connection;
+use Symfony\Component\Dotenv\Dotenv;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Session\Session;
+use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
+
+require dirname(__DIR__).'/vendor/autoload.php';
+(new Dotenv())->bootEnv(dirname(__DIR__).'/.env');
+$kernel = new Kernel($_SERVER['APP_ENV'], false);
+$kernel->boot();
+$em = $kernel->getContainer()->get('doctrine')->getManager();
+$db = $em->getConnection();
+$service = new LoanService(
+    $em,
+    $em->getRepository(Copy::class),
+    $em->getRepository(Member::class),
+    $em->getRepository(Loan::class),
+);
+$borrowedOn = new DateTimeImmutable('2026-12-31');
+
+if (($argv[1] ?? null) === '--worker') {
+    echo "ready\n";
+    try {
+        $service->create((int) $argv[2], (int) $argv[3], $borrowedOn);
+        echo "created\n";
+    } catch (LoanRejected $error) {
+        echo $error->field.PHP_EOL;
+    }
+
+    exit;
+}
+
+function expect(bool $condition, string $message): void
+{
+    if (!$condition) {
+        throw new RuntimeException($message);
+    }
+}
+
+function insert(Connection $db, string $table, array $data): int
+{
+    $db->insert($table, $data);
+
+    return (int) $db->lastInsertId();
+}
+
+function reject(LoanService $service, int $copy, int $member, DateTimeImmutable $date, string $field): void
+{
+    try {
+        $service->create($copy, $member, $date);
+    } catch (LoanRejected $error) {
+        expect($error->field === $field, 'Unexpected rejection field.');
+
+        return;
+    }
+
+    throw new RuntimeException('Expected loan creation to be rejected.');
+}
+
+function compete(Connection $db, string $lockTable, int $lockId, array $attempts): array
+{
+    $workers = [];
+    $db->beginTransaction();
+    try {
+        $db->fetchOne("SELECT id FROM $lockTable WHERE id = ? FOR UPDATE", [$lockId]);
+        foreach ($attempts as [$copy, $member]) {
+            $process = proc_open(
+                [PHP_BINARY, __FILE__, '--worker', (string) $copy, (string) $member],
+                [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => STDERR],
+                $pipes,
+                dirname(__DIR__),
+            );
+            expect(is_resource($process), 'Could not start the loan worker.');
+            fclose($pipes[0]);
+            $workers[] = [$process, $pipes[1]];
+            expect(trim((string) fgets($pipes[1])) === 'ready', 'Worker failed to start.');
+        }
+    } finally {
+        $db->rollBack();
+    }
+
+    $outcomes = [];
+    foreach ($workers as [$process, $output]) {
+        $outcomes[] = trim((string) stream_get_contents($output));
+        fclose($output);
+        expect(proc_close($process) === 0, 'Worker failed.');
+    }
+    sort($outcomes);
+
+    return $outcomes;
+}
+
+$suffix = bin2hex(random_bytes(8));
+$db->beginTransaction();
+try {
+    $branch = insert($db, 'branch', ['name' => 'Test '.$suffix, 'address' => 'Test']);
+    $destination = insert($db, 'branch', ['name' => 'Destination '.$suffix, 'address' => 'Test']);
+    $work = insert($db, 'work', ['title' => 'Test '.$suffix, 'format' => 'book']);
+    $edition = insert($db, 'edition', ['work_id' => $work, 'publisher' => 'Test', 'publication_year' => 2026]);
+    $plan = insert($db, 'subscription_plan', ['name' => 'Test '.$suffix, 'loan_limit' => 1, 'loan_days' => 7]);
+    $members = [];
+    for ($index = 0; $index < 5; ++$index) {
+        $members[] = insert($db, 'library_member', [
+            'plan_id' => $plan, 'full_name' => 'Test', 'email' => "$suffix-$index@example.test", 'joined_on' => '2026-01-01',
+        ]);
+    }
+    $copies = [];
+    foreach (['good', 'good', 'good', 'lost', 'good', 'good', 'good', 'good', 'good'] as $index => $condition) {
+        $copies[] = insert($db, 'copy', [
+            'edition_id' => $edition, 'branch_id' => $branch, 'barcode' => "TEST-$suffix-$index", 'condition_status' => $condition,
+        ]);
+    }
+    $transfer = insert($db, 'transfer', [
+        'copy_id' => $copies[8], 'origin_id' => $branch, 'destination_id' => $destination, 'sent_on' => '2026-12-30',
+    ]);
+    $db->commit();
+} catch (Throwable $error) {
+    $db->rollBack();
+    throw $error;
+}
+
+try {
+    expect($em->find(SubscriptionPlan::class, $plan)->getLoanDays() === 7, 'Expected a cached plan.');
+    expect($em->find(Copy::class, $copies[2])->getConditionStatus() === CopyCondition::GOOD, 'Expected a cached copy.');
+    $db->update('subscription_plan', ['loan_days' => 14], ['id' => $plan]);
+    $db->update('copy', ['condition_status' => 'damaged'], ['id' => $copies[2]]);
+
+    $loan = $service->create($copies[0], $members[0], $borrowedOn);
+    expect($loan->getDueOn()->format('Y-m-d') === '2027-01-14', 'Due date must use the plan duration.');
+    expect($db->fetchOne('SELECT due_on FROM loan WHERE id = ?', [$loan->getId()]) === '2027-01-14', 'Due date was not persisted.');
+    reject($service, $copies[0], $members[1], $borrowedOn, 'copy');
+    reject($service, $copies[1], $members[0], $borrowedOn, 'member');
+    reject($service, $copies[2], $members[1], $borrowedOn, 'copy');
+    reject($service, $copies[3], $members[1], $borrowedOn, 'copy');
+    reject($service, $copies[8], $members[1], $borrowedOn, 'copy');
+    reject($service, $copies[1], $members[1], new DateTimeImmutable('9999-12-31'), 'borrowedOn');
+
+    expect($service->recordReturn($loan->getId(), $borrowedOn) === true, 'The first loan should be returned.');
+    $service->create($copies[0], $members[0], $borrowedOn);
+
+    expect(compete($db, 'copy', $copies[4], [
+        [$copies[4], $members[1]], [$copies[4], $members[2]],
+    ]) === ['copy', 'created'], 'Concurrent requests both lent the same copy.');
+    expect(compete($db, 'library_member', $members[3], [
+        [$copies[5], $members[3]], [$copies[6], $members[3]],
+    ]) === ['created', 'member'], 'Concurrent requests exceeded the member quota.');
+
+    $session = new Session(new MockArraySessionStorage());
+    $request = Request::create('/admin/loan/nouveau');
+    $request->setSession($session);
+    $response = $kernel->handle($request);
+    $html = $response->getContent();
+    expect($response->getStatusCode() === 200 && !str_contains($html, 'name="dueOn"'), 'Due date should not be editable on creation.');
+    expect(preg_match('/name="_token"[^>]*value="([^"]+)"/', $html, $match) === 1, 'Missing CSRF token.');
+    $kernel->terminate($request, $response);
+    $data = [
+        '_token' => $match[1], 'copy' => (string) $copies[7], 'member' => (string) $members[4], 'borrowedOn' => '2026-12-31',
+    ];
+    foreach ([[['dueOn' => '2028-01-01'], 422], [[], 303], [[], 422]] as [$extra, $status]) {
+        $request = Request::create('/admin/loan/nouveau', 'POST', $data + $extra);
+        $request->setSession($session);
+        $response = $kernel->handle($request);
+        $kernel->terminate($request, $response);
+        expect($response->getStatusCode() === $status, 'Unexpected loan form response.');
+    }
+    expect($db->fetchOne('SELECT due_on FROM loan WHERE copy_id = ?', [$copies[7]]) === '2027-01-14', 'Browser form did not persist the calculated due date.');
+
+    $id = $db->fetchOne('SELECT id FROM loan WHERE copy_id = ?', [$copies[7]]);
+    $returnPath = "/admin/loan/$id/retour";
+    $request = Request::create($returnPath);
+    $request->setSession($session);
+    $response = $kernel->handle($request);
+    expect($response->getStatusCode() === 200, 'Return form is missing.');
+    expect(preg_match('/name="loan_return\[_token\]"[^>]*value="([^"]+)"/', $response->getContent(), $token) === 1, 'Return form CSRF token is missing.');
+    $kernel->terminate($request, $response);
+
+    foreach ([
+        ['2027-01-01', 'fake-token', 422],
+        ['2026-12-30', $token[1], 422],
+        ['2027-01-01', $token[1], 303],
+        ['2027-01-02', $token[1], 303],
+    ] as [$date, $csrf, $expectedStatus]) {
+        $request = Request::create($returnPath, 'POST', ['loan_return' => ['_token' => $csrf, 'returnedOn' => $date]]);
+        $request->setSession($session);
+        $response = $kernel->handle($request);
+        $kernel->terminate($request, $response);
+        expect($response->getStatusCode() === $expectedStatus, 'Unexpected return form response.');
+        if ($expectedStatus === 422) {
+            expect($db->fetchOne('SELECT returned_on FROM loan WHERE id = ?', [$id]) === null, 'Invalid form closed the loan.');
+        }
+    }
+    $saved = $db->fetchAssociative('SELECT copy_id, member_id, borrowed_on, due_on, returned_on FROM loan WHERE id = ?', [$id]);
+    expect($saved['returned_on'] === '2027-01-01', 'A second submission changed the original return date.');
+    expect(
+        (int) $saved['copy_id'] === $copies[7] && (int) $saved['member_id'] === $members[4]
+            && $saved['borrowed_on'] === '2026-12-31' && $saved['due_on'] === '2027-01-14',
+        'A return changed protected loan fields.',
+    );
+    $request = Request::create("/admin/loan/$id", 'POST', ['returnedOn' => '']);
+    $request->setSession($session);
+    $response = $kernel->handle($request);
+    $kernel->terminate($request, $response);
+    expect($response->getStatusCode() === 405, 'The generic edit route must reject writes.');
+    $service->create($copies[7], $members[4], new DateTimeImmutable('2027-01-01'));
+
+    echo "Loan creation, both MySQL concurrency scenarios, and the return workflow passed.\n";
+} finally {
+    $db->transactional(static function (Connection $db) use ($copies, $members, $plan, $edition, $work, $branch, $destination, $transfer): void {
+        $db->delete('transfer', ['id' => $transfer]);
+        foreach ($copies as $copy) {
+            $db->delete('loan', ['copy_id' => $copy]);
+            $db->delete('copy', ['id' => $copy]);
+        }
+        foreach ($members as $member) {
+            $db->delete('library_member', ['id' => $member]);
+        }
+        $db->delete('subscription_plan', ['id' => $plan]);
+        $db->delete('edition', ['id' => $edition]);
+        $db->delete('work', ['id' => $work]);
+        $db->delete('branch', ['id' => $branch]);
+        $db->delete('branch', ['id' => $destination]);
+    });
+}
