@@ -35,6 +35,9 @@ class Reservation
     #[ORM\Column(name: 'status', type: 'string', length: 20, enumType: ReservationStatus::class)]
     private ReservationStatus $status;
 
+    #[ORM\Column(name: 'ready_until', type: 'date_immutable', nullable: true)]
+    private ?\DateTimeImmutable $readyUntil = null;
+
     public function __construct(
         Work $work,
         Member $member,
@@ -102,5 +105,24 @@ class Reservation
     public function setStatus(ReservationStatus $status): void
     {
         $this->status = $status;
+        if ($status !== ReservationStatus::READY) {
+            $this->readyUntil = null;
+        }
+    }
+
+    public function markReady(\DateTimeImmutable $availableOn): void
+    {
+        $this->status = ReservationStatus::READY;
+        $this->readyUntil = $availableOn->modify('+3 weekdays');
+    }
+
+    public function getReadyUntil(): ?\DateTimeImmutable
+    {
+        return $this->readyUntil;
+    }
+
+    public function isPastPickupDeadline(\DateTimeImmutable $date): bool
+    {
+        return $this->readyUntil !== null && $date->format('Y-m-d') > $this->readyUntil->format('Y-m-d');
     }
 }

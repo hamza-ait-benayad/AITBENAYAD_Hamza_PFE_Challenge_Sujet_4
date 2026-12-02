@@ -19,5 +19,6 @@ final class ReservationType extends AbstractResourceType
         self::entity($builder, 'pickupBranch', 'Site de retrait', Branch::class);
         self::date($builder, 'requestedOn', 'Date de réservation');
         self::enum($builder, 'status', 'Statut', ReservationStatus::class);
+        self::date($builder, 'readyUntil', 'À retirer avant fin de journée le', required: false, disabled: true);
     }
 }

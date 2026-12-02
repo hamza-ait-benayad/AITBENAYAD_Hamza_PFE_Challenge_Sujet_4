@@ -2,7 +2,7 @@
 
 {% block content %}
     <p><a href="{{ path('admin_loan_index') }}">Retour à la liste</a></p>
-    <h1>{{ loan.returnedOn ? 'Retour enregistré' : 'Enregistrer le retour' }}</h1>
+    <h1>{{ loan.returnedOn ? 'Prêt clôturé' : 'Clôturer le prêt' }}</h1>
     <dl>
         <dt>Exemplaire</dt>
         <dd>{{ loan.copy.barcode }} · {{ loan.copy.edition.work.title }}</dd>
@@ -10,16 +10,24 @@
         <dd>{{ loan.member.fullName }}</dd>
         <dt>Date d’emprunt</dt>
         <dd>{{ loan.borrowedOn|date('d/m/Y') }}</dd>
+        <dt>Échéance</dt>
+        <dd>{{ loan.dueOn|date('d/m/Y') }}</dd>
         {% if loan.returnedOn %}
-            <dt>Date de retour</dt>
+            <dt>Date de clôture</dt>
             <dd>{{ loan.returnedOn|date('d/m/Y') }}</dd>
+            <dt>Pénalité de retard</dt>
+            <dd>{{ (loan.latePenaltyCents / 100)|number_format(2, ',', ' ') }} MAD</dd>
         {% endif %}
     </dl>
     {% if not loan.returnedOn %}
         {{ form_start(form) }}
             {{ form_errors(form) }}
             {{ form_widget(form) }}
-            <button type="submit">Enregistrer le retour</button>
+            <button type="submit">Clôturer le prêt</button>
         {{ form_end(form) }}
+        <form method="post" action="{{ path('admin_loan_extend', {id: loan.id}) }}">
+            <input type="hidden" name="_token" value="{{ csrf_token('loan-extend-' ~ loan.id ~ '-' ~ loan.dueOn|date('Y-m-d')) }}">
+            <button type="submit">Prolonger le prêt</button>
+        </form>
     {% endif %}
 {% endblock %}

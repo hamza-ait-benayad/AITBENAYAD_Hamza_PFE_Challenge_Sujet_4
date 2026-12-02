@@ -62,11 +62,15 @@ final class LoanController extends AbstractResourceController
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
-                $recorded = $this->loans->recordReturn($id, $form->get('returnedOn')->getData());
+                $recorded = $this->loans->recordReturn(
+                    $id,
+                    $form->get('returnedOn')->getData(),
+                    $form->get('condition')->getData(),
+                );
                 if ($recorded === null) {
                     throw $this->createNotFoundException('Prêt introuvable.');
                 }
-                $this->addFlash('success', $recorded ? 'Retour enregistré.' : 'Ce retour est déjà enregistré.');
+                $this->addFlash('success', $recorded ? 'Clôture du prêt enregistrée.' : 'Ce prêt est déjà clôturé.');
 
                 return $this->redirectToRoute('admin_loan_index', status: Response::HTTP_SEE_OTHER);
             } catch (LoanRejected $error) {
@@ -87,6 +91,34 @@ final class LoanController extends AbstractResourceController
         } catch (LoanRejected $error) {
             $form->get($error->field)->addError(new FormError($error->getMessage()));
         }
+    }
+
+    #[Route('/{id}/prolonger', name: 'extend', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function extend(Request $request, int $id, LoanRepository $repository): Response
+    {
+        $loan = $repository->find($id);
+        if ($loan === null) {
+            throw $this->createNotFoundException('Prêt introuvable.');
+        }
+
+        $expectedDueOn = $loan->getDueOn()->format('Y-m-d');
+        if (!$this->isCsrfTokenValid('loan-extend-'.$id.'-'.$expectedDueOn, $request->request->getString('_token'))) {
+            $this->addFlash('error', 'Le formulaire de prolongation a expiré ou l’échéance a changé.');
+
+            return $this->redirectToRoute('admin_loan_return', ['id' => $id], Response::HTTP_SEE_OTHER);
+        }
+
+        try {
+            $dueOn = $this->loans->extend($id, $expectedDueOn);
+            if ($dueOn === null) {
+                throw $this->createNotFoundException('Prêt introuvable.');
+            }
+            $this->addFlash('success', 'Prêt prolongé jusqu’au '.$dueOn->format('d/m/Y').'.');
+        } catch (LoanRejected $error) {
+            $this->addFlash('error', $error->getMessage());
+        }
+
+        return $this->redirectToRoute('admin_loan_return', ['id' => $id], Response::HTTP_SEE_OTHER);
     }
 
     protected function createRecord(array $data): Loan

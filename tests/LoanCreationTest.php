@@ -5,10 +5,12 @@ declare(strict_types=1);
 use App\Entity\Copy;
 use App\Entity\Loan;
 use App\Entity\Member;
+use App\Entity\Reservation;
 use App\Entity\SubscriptionPlan;
 use App\Enum\CopyCondition;
 use App\Kernel;
 use App\Service\LoanService;
+use App\Service\ReservationService;
 use App\Exception\LoanRejected;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\Dotenv\Dotenv;
@@ -17,7 +19,7 @@ use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 
 require dirname(__DIR__).'/vendor/autoload.php';
-(new Dotenv())->bootEnv(dirname(__DIR__).'/.env');
+(new Dotenv())->bootEnv(dirname(__DIR__).'/.env.local');
 $kernel = new Kernel($_SERVER['APP_ENV'], false);
 $kernel->boot();
 $em = $kernel->getContainer()->get('doctrine')->getManager();
@@ -27,6 +29,7 @@ $service = new LoanService(
     $em->getRepository(Copy::class),
     $em->getRepository(Member::class),
     $em->getRepository(Loan::class),
+    new ReservationService($em, $em->getRepository(Reservation::class)),
 );
 $borrowedOn = new DateTimeImmutable('2026-12-31');
 
@@ -184,7 +187,22 @@ try {
     $response = $kernel->handle($request);
     expect($response->getStatusCode() === 200, 'Return form is missing.');
     expect(preg_match('/name="loan_return\[_token\]"[^>]*value="([^"]+)"/', $response->getContent(), $token) === 1, 'Return form CSRF token is missing.');
+    expect(preg_match('/name="_token" value="([^"]+)"/', $response->getContent(), $extensionToken) === 1, 'Extension form CSRF token is missing.');
     $kernel->terminate($request, $response);
+
+    foreach (['invalid-token' => '2027-01-14', $extensionToken[1] => '2027-01-28'] as $csrf => $expectedDueOn) {
+        $request = Request::create("/admin/loan/$id/prolonger", 'POST', ['_token' => $csrf]);
+        $request->setSession($session);
+        $response = $kernel->handle($request);
+        $kernel->terminate($request, $response);
+        expect($response->getStatusCode() === 303, 'Extension form must redirect.');
+        expect($db->fetchOne('SELECT due_on FROM loan WHERE id = ?', [$id]) === $expectedDueOn, 'Extension form saved an unexpected deadline.');
+    }
+    $request = Request::create("/admin/loan/$id/prolonger", 'POST', ['_token' => $extensionToken[1]]);
+    $request->setSession($session);
+    $response = $kernel->handle($request);
+    $kernel->terminate($request, $response);
+    expect($db->fetchOne('SELECT due_on FROM loan WHERE id = ?', [$id]) === '2027-01-28', 'A repeated submission extended the loan twice.');
 
     foreach ([
         ['2027-01-01', 'fake-token', 422],
@@ -205,7 +223,7 @@ try {
     expect($saved['returned_on'] === '2027-01-01', 'A second submission changed the original return date.');
     expect(
         (int) $saved['copy_id'] === $copies[7] && (int) $saved['member_id'] === $members[4]
-            && $saved['borrowed_on'] === '2026-12-31' && $saved['due_on'] === '2027-01-14',
+            && $saved['borrowed_on'] === '2026-12-31' && $saved['due_on'] === '2027-01-28',
         'A return changed protected loan fields.',
     );
     $request = Request::create("/admin/loan/$id", 'POST', ['returnedOn' => '']);
@@ -213,11 +231,59 @@ try {
     $response = $kernel->handle($request);
     $kernel->terminate($request, $response);
     expect($response->getStatusCode() === 405, 'The generic edit route must reject writes.');
-    $service->create($copies[7], $members[4], new DateTimeImmutable('2027-01-01'));
+    $loan = $service->create($copies[7], $members[4], new DateTimeImmutable('2027-01-01'));
 
-    echo "Loan creation, both MySQL concurrency scenarios, and the return workflow passed.\n";
+    $reserve = static fn (int $member, string $status): int => insert($db, 'reservation', [
+        'work_id' => $work,
+        'member_id' => $member,
+        'pickup_branch_id' => $branch,
+        'requested_on' => '2027-01-01',
+        'status' => $status,
+    ]);
+    $reserve($members[3], 'cancelled');
+    $first = $reserve($members[4], 'pending');
+    $second = $reserve($members[0], 'pending');
+    try {
+        $service->extend($loan->getId(), $loan->getDueOn()->format('Y-m-d'));
+        throw new RuntimeException('A waiting reservation must block extension.');
+    } catch (LoanRejected $error) {
+        expect($error->field === 'dueOn', 'The queue should block the extension.');
+    }
+    expect($service->recordReturn($loan->getId(), new DateTimeImmutable('2027-01-08')) === true, 'Reservation return failed.');
+    $assigned = $db->fetchAssociative('SELECT status, ready_until FROM reservation WHERE id = ?', [$first]);
+    expect($assigned === ['status' => 'ready', 'ready_until' => '2027-01-13'], 'The first reservation must be held for three weekdays.');
+    $request = Request::create('/admin/reservation');
+    $request->setSession($session);
+    $response = $kernel->handle($request);
+    $kernel->terminate($request, $response);
+    expect($response->getStatusCode() === 200 && str_contains($response->getContent(), '13/01/2027'), 'The reservation list must display the pickup deadline.');
+    expect($db->fetchOne('SELECT status FROM reservation WHERE id = ?', [$second]) === 'pending', 'The second reservation was promoted too early.');
+    reject($service, $copies[7], $members[0], new DateTimeImmutable('2027-01-13'), 'member');
+    $db->update('subscription_plan', ['loan_limit' => 2], ['id' => $plan]);
+    reject($service, $copies[7], $members[0], new DateTimeImmutable('2027-01-13'), 'copy');
+    $lateLoan = $service->create($copies[7], $members[0], new DateTimeImmutable('2027-01-14'));
+    expect($db->fetchOne('SELECT status FROM reservation WHERE id = ?', [$first]) === 'expired', 'Uncollected reservation should expire.');
+    expect($db->fetchOne('SELECT status FROM reservation WHERE id = ?', [$second]) === 'fulfilled', 'The next reservation should be fulfilled at checkout.');
+
+    $waiting = $reserve($members[4], 'pending');
+    expect($service->recordReturn($lateLoan->getId(), new DateTimeImmutable('2027-01-31'), CopyCondition::DAMAGED) === true, 'Damaged copy closure failed.');
+    expect((int) $db->fetchOne('SELECT late_penalty_cents FROM loan WHERE id = ?', [$lateLoan->getId()]) === 300, 'Expected a penalty for three days.');
+    expect($db->fetchOne('SELECT status FROM reservation WHERE id = ?', [$waiting]) === 'pending', 'An unusable copy must not activate a reservation.');
+    expect($service->recordReturn($lateLoan->getId(), new DateTimeImmutable('2027-02-01'), CopyCondition::GOOD) === false, 'The closure was recorded twice.');
+    expect($db->fetchOne('SELECT condition_status FROM copy WHERE id = ?', [$copies[7]]) === 'damaged', 'Repeated closure changed the copy condition.');
+    expect((int) $db->fetchOne('SELECT late_penalty_cents FROM loan WHERE id = ?', [$lateLoan->getId()]) === 300, 'Repeated closure changed the penalty.');
+    reject($service, $copies[7], $members[4], new DateTimeImmutable('2027-02-01'), 'copy');
+
+    $lostId = (int) $db->fetchOne('SELECT id FROM loan WHERE copy_id = ? AND returned_on IS NULL', [$copies[0]]);
+    expect($service->recordReturn($lostId, new DateTimeImmutable('2027-01-14'), CopyCondition::LOST) === true, 'Lost copy closure failed.');
+    expect($db->fetchOne('SELECT condition_status FROM copy WHERE id = ?', [$copies[0]]) === 'lost', 'The loss was not saved.');
+    expect((int) $db->fetchOne('SELECT late_penalty_cents FROM loan WHERE id = ?', [$lostId]) === 0, 'A closure on the due date must carry no penalty.');
+    reject($service, $copies[0], $members[4], new DateTimeImmutable('2027-02-01'), 'copy');
+
+    echo "Loan creation, concurrency, reservations, extensions, penalties and copy condition passed.\n";
 } finally {
     $db->transactional(static function (Connection $db) use ($copies, $members, $plan, $edition, $work, $branch, $destination, $transfer): void {
+        $db->delete('reservation', ['work_id' => $work]);
         $db->delete('transfer', ['id' => $transfer]);
         foreach ($copies as $copy) {
             $db->delete('loan', ['copy_id' => $copy]);

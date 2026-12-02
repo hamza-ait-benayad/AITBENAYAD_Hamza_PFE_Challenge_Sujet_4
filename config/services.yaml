@@ -17,3 +17,4 @@ services:
         resource: '../src/Repository/'
 
     App\Service\LoanService: ~
+    App\Service\ReservationService: ~

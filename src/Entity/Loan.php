@@ -33,6 +33,9 @@ class Loan
     #[ORM\Column(name: 'returned_on', type: 'date_immutable', nullable: true)]
     private ?\DateTimeImmutable $returnedOn;
 
+    #[ORM\Column(name: 'late_penalty_cents', options: ['default' => 0, 'unsigned' => true])]
+    private int $latePenaltyCents = 0;
+
     public function __construct(
         Copy $copy,
         Member $member,
@@ -77,7 +80,17 @@ class Loan
         return $this->returnedOn;
     }
 
-    public function recordReturn(\DateTimeImmutable $returnedOn): bool
+    public function getLatePenaltyCents(): int
+    {
+        return $this->latePenaltyCents;
+    }
+
+    public function extendUntil(\DateTimeImmutable $dueOn): void
+    {
+        $this->dueOn = $dueOn;
+    }
+
+    public function recordReturn(\DateTimeImmutable $returnedOn, int $dailyPenaltyCents = 0): bool
     {
         if ($this->returnedOn !== null) {
             return false;
@@ -86,6 +99,8 @@ class Loan
             throw new \InvalidArgumentException('Le retour précède l’emprunt.');
         }
 
+        $lateDays = max(0, (int) $this->dueOn->diff($returnedOn)->format('%r%a'));
+        $this->latePenaltyCents = $lateDays * $dailyPenaltyCents;
         $this->returnedOn = $returnedOn;
 
         return true;
