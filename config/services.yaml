@@ -6,3 +6,14 @@ services:
     App\Controller\:
         resource: '../src/Controller/'
         tags: ['controller.service_arguments']
+
+    App\Command\:
+        resource: '../src/Command/'
+
+    App\Form\:
+        resource: '../src/Form/'
+
+    App\Repository\:
+        resource: '../src/Repository/'
+
+    App\Service\LoanService: ~

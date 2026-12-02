@@ -1,3 +1,9 @@
 framework:
     secret: '%env(APP_SECRET)%'
     http_method_override: false
+    session: true
+    form:
+        csrf_protection:
+            enabled: true
+    validation:
+        enabled: true
