@@ -2,6 +2,8 @@
 
 use App\Kernel;
 
+$_SERVER['APP_RUNTIME_OPTIONS'] ??= [];
+$_SERVER['APP_RUNTIME_OPTIONS']['dotenv_path'] ??= '.env.local';
 require_once dirname(__DIR__).'/vendor/autoload_runtime.php';
 
 return static function (array $context): Kernel {
