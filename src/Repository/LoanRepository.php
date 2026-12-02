@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Entity\Loan;
+use App\Entity\Member;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\LockMode;
 use Doctrine\Persistence\ManagerRegistry;
@@ -30,5 +31,21 @@ final class LoanRepository extends ServiceEntityRepository
     public function countActiveLoansForMember(int $memberId): int
     {
         return $this->count(['member' => $memberId, 'returnedOn' => null]);
+    }
+
+    /** @return list<Loan> */
+    public function findForMember(Member $member): array
+    {
+        return $this->createQueryBuilder('loan')
+            ->addSelect('copy', 'edition', 'work')
+            ->join('loan.copy', 'copy')
+            ->join('copy.edition', 'edition')
+            ->join('edition.work', 'work')
+            ->where('loan.member = :member')
+            ->setParameter('member', $member)
+            ->orderBy('loan.borrowedOn', 'DESC')
+            ->addOrderBy('loan.id', 'DESC')
+            ->getQuery()
+            ->getResult();
     }
 }

@@ -1,0 +1,61 @@
+{% extends 'catalogue/base.html.twig' %}
+
+{% block title %}Mon espace adhérent{% endblock %}
+
+{% block content %}
+    <p><a href="{{ path('app_home') }}">Retour à l’accueil</a></p>
+    <h1>Mon espace adhérent</h1>
+
+    <section aria-labelledby="active-loans">
+        <h2 id="active-loans">Prêts en cours</h2>
+        {% for loan in activeLoans %}
+            {% if loop.first %}<ul>{% endif %}
+            {% set work = loan.copy.edition.work %}
+            <li>
+                <a href="{{ path('catalogue_show', {id: work.id}) }}">{{ work.title }}</a>
+                · {{ loan.copy.barcode }} · Emprunté le {{ loan.borrowedOn|date('d/m/Y') }}
+                · À rendre le {{ loan.dueOn|date('d/m/Y') }}
+            </li>
+            {% if loop.last %}</ul>{% endif %}
+        {% else %}
+            <p>Vous n’avez aucun prêt en cours.</p>
+        {% endfor %}
+    </section>
+
+    <section aria-labelledby="reservations">
+        <h2 id="reservations">Mes réservations</h2>
+        {% for reservation in reservations %}
+            {% if loop.first %}<ul>{% endif %}
+            <li>
+                <a href="{{ path('catalogue_show', {id: reservation.work.id}) }}">{{ reservation.work.title }}</a>
+                · {{ reservation.status.label }} · {{ reservation.pickupBranch.name }}
+                · Demandée le {{ reservation.requestedOn|date('d/m/Y') }}
+                {% if reservation.readyUntil %}
+                    · À retirer au plus tard le {{ reservation.readyUntil|date('d/m/Y') }}
+                {% endif %}
+            </li>
+            {% if loop.last %}</ul>{% endif %}
+        {% else %}
+            <p>Vous n’avez aucune réservation.</p>
+        {% endfor %}
+    </section>
+
+    <section aria-labelledby="loan-history">
+        <h2 id="loan-history">Historique des prêts</h2>
+        {% for loan in loanHistory %}
+            {% if loop.first %}<ul>{% endif %}
+            {% set work = loan.copy.edition.work %}
+            <li>
+                <a href="{{ path('catalogue_show', {id: work.id}) }}">{{ work.title }}</a>
+                · {{ loan.copy.barcode }} · Emprunté le {{ loan.borrowedOn|date('d/m/Y') }}
+                · Clôturé le {{ loan.returnedOn|date('d/m/Y') }}
+                {% if loan.latePenaltyCents > 0 %}
+                    · Pénalité de retard de {{ (loan.latePenaltyCents / 100)|number_format(2, ',', ' ') }} MAD
+                {% endif %}
+            </li>
+            {% if loop.last %}</ul>{% endif %}
+        {% else %}
+            <p>Votre historique est vide.</p>
+        {% endfor %}
+    </section>
+{% endblock %}

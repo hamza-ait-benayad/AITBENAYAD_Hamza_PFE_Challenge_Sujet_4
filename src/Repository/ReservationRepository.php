@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Entity\Member;
 use App\Entity\Reservation;
 use App\Entity\Work;
 use App\Enum\ReservationStatus;
@@ -18,6 +19,21 @@ final class ReservationRepository extends ServiceEntityRepository
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, Reservation::class);
+    }
+
+    /** @return list<Reservation> */
+    public function findForMember(Member $member): array
+    {
+        return $this->createQueryBuilder('reservation')
+            ->addSelect('work', 'branch')
+            ->join('reservation.work', 'work')
+            ->join('reservation.pickupBranch', 'branch')
+            ->where('reservation.member = :member')
+            ->setParameter('member', $member)
+            ->orderBy('reservation.requestedOn', 'DESC')
+            ->addOrderBy('reservation.id', 'DESC')
+            ->getQuery()
+            ->getResult();
     }
 
     /** @return list<Reservation> */

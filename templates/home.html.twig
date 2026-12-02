@@ -9,6 +9,9 @@
         <main>
             <h1>Réseau de médiathèques</h1>
             <p><a href="{{ path('catalogue_index') }}">Consulter le catalogue</a></p>
+            {% if is_granted('ROLE_MEMBER') %}
+                <p><a href="{{ path('member_area') }}">Mon espace adhérent</a></p>
+            {% endif %}
             {% if is_granted('ROLE_LIBRARIAN') %}
                 <p><a href="{{ path('admin_home') }}">Accéder au back-office</a></p>
             {% endif %}

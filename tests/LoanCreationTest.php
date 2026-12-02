@@ -221,15 +221,20 @@ try {
     $response = $send($anonymous, '/catalogue?'.http_build_query(['q' => 'Test '.$suffix, 'format' => 'book', 'page' => 2]));
     expect($response->getStatusCode() === 200 && str_contains($response->getContent(), 'Page 2 sur 2'), 'Catalogue pagination did not keep the search.');
     expect($send($anonymous, '/admin')->getStatusCode() === 302, 'Anonymous users should be prompted to sign in.');
+    expect($send($anonymous, '/espace-adherent')->getStatusCode() === 302, 'The member area must require login.');
     $memberSession = $login('MEMBER');
     expect($send($memberSession, '/admin')->getStatusCode() === 403, 'Members should not reach the back office.');
     $memberHome = $send($memberSession, '/');
+    expect(str_contains($memberHome->getContent(), 'href="/espace-adherent"'), 'Members should be able to open their dashboard from home.');
+    $emptyMemberArea = $send($memberSession, '/espace-adherent');
+    expect($emptyMemberArea->getStatusCode() === 200 && str_contains($emptyMemberArea->getContent(), 'Vous n’avez aucun prêt en cours.'), 'An empty member dashboard should open.');
     expect(preg_match('/name="_csrf_token" value="([^"]+)"/', $memberHome->getContent(), $logoutToken) === 1, 'Logout token missing.');
     expect($send($memberSession, '/deconnexion', 'POST', ['_csrf_token' => $logoutToken[1]])->getStatusCode() === 302, 'Logout should redirect.');
     expect($send($memberSession, '/admin')->getStatusCode() === 302, 'Logged-out users should be prompted to sign in.');
     expect($send($login('ADMIN'), '/admin/subscription-plan')->getStatusCode() === 200, 'Administrators should manage subscription plans.');
     $session = $login('LIBRARIAN');
     expect($send($session, '/admin/subscription-plan')->getStatusCode() === 403, 'Librarians should not manage subscription plans.');
+    expect($send($session, '/espace-adherent')->getStatusCode() === 403, 'Staff accounts should not access the member area.');
     $request = Request::create('/admin/loan/nouveau');
     attachSession($request, $session);
     $response = $kernel->handle($request);
@@ -302,16 +307,22 @@ try {
     expect($response->getStatusCode() === 405, 'The generic edit route must reject writes.');
     $loan = $service->create($copies[7], $members[4], new DateTimeImmutable('2027-01-01'));
 
-    $reserve = static fn (int $member, string $status): int => insert($db, 'reservation', [
+    $reserve = static fn (int $member, string $status, ?int $pickupBranch = null): int => insert($db, 'reservation', [
         'work_id' => $work,
         'member_id' => $member,
-        'pickup_branch_id' => $branch,
+        'pickup_branch_id' => $pickupBranch ?? $branch,
         'requested_on' => '2027-01-01',
         'status' => $status,
     ]);
-    $reserve($members[3], 'cancelled');
+    $reserve($members[3], 'cancelled', $destination);
     $first = $reserve($members[4], 'pending');
     $second = $reserve($members[0], 'pending');
+    $response = $send($login('MEMBER'), '/espace-adherent?member='.$members[0]);
+    $dashboard = $response->getContent();
+    expect($response->getStatusCode() === 200 && $response->headers->hasCacheControlDirective('no-store'), 'Private dashboard content should not be cached.');
+    expect(str_contains($dashboard, 'À rendre le 15/01/2027') && str_contains($dashboard, 'Clôturé le 01/01/2027'), 'Dashboard must display active and closed loans.');
+    expect(str_contains($dashboard, 'En attente') && str_contains($dashboard, 'Test '.$suffix), 'Dashboard should display the member’s reservation.');
+    expect(!str_contains($dashboard, "TEST-$suffix-0") && !str_contains($dashboard, 'Destination '.$suffix), 'Dashboard exposed another member’s data.');
     try {
         $service->extend($loan->getId(), $loan->getDueOn()->format('Y-m-d'));
         throw new RuntimeException('A waiting reservation must block extension.');
