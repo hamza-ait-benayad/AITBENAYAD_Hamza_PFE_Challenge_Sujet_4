@@ -4,6 +4,8 @@ Sujet 4 du PFE Challenge EMC. Le niveau 1 comprend le modèle Doctrine, les migr
 
 ## Démarrage local
 
+Pour lancer PHP et MySQL ensemble avec Docker Compose, suivez [le guide d’installation](INSTALL.md). Les commandes ci-dessous utilisent PHP installé sur votre machine et démarrent uniquement MySQL dans Docker.
+
 Installez PHP 8.4.1 ou plus avec `pdo_mysql`, Composer et Docker Desktop. La version verrouillée de Symfony VarExporter nécessite PHP 8.4.1 au minimum. Ouvrez Docker Desktop et attendez que son moteur démarre. Exécutez les commandes suivantes dans PowerShell depuis le dossier `mediatheque`.
 
 ```powershell
@@ -14,7 +16,7 @@ if (-not (Select-String -Path .env.local -Pattern '^\s*APP_SECRET\s*=' -Quiet)) 
     if ($LASTEXITCODE -eq 0 -and $secret) { Add-Content -Path .env.local -Value "`nAPP_SECRET=$secret" }
 }
 composer install
-docker compose up -d --wait
+docker compose up -d --wait database
 php bin/console lint:container
 php bin/console doctrine:migrations:migrate --no-interaction
 php bin/console app:load-demo
@@ -25,7 +27,7 @@ Si PHP indique que `pdo_mysql` est absent, lancez `php --ini` pour trouver le fi
 
 Ouvrez `http://127.0.0.1:8000`. MySQL crée automatiquement la base `mediatheque` au premier démarrage. Le port 3307 et les identifiants fournis sont réservés au développement local. Avec une installation MySQL existante, adaptez `DATABASE_URL` dans `.env.local`.
 
-Arrêtez MySQL avec `docker compose stop`. Les données restent dans le volume Docker.
+Arrêtez MySQL avec `docker compose stop database`. Les données restent dans le volume Docker.
 
 ## Essayer le niveau 1
 
