@@ -1,10 +1,10 @@
 ﻿# Réseau de médiathèques
 
-Sujet 4 du PFE Challenge EMC. Le squelette contient une page d’accueil et la configuration Doctrine pour MySQL. Le niveau 1 reste à implémenter.
+Sujet 4 du PFE Challenge EMC. Le niveau 1 comprend le modèle Doctrine, les migrations MySQL, des données de démonstration et un back-office de gestion.
 
 ## Démarrage local
 
-Installez PHP 8.2 ou plus avec `pdo_mysql`, Composer et Docker Desktop. Ouvrez Docker Desktop et attendez que son moteur démarre. Exécutez les commandes suivantes dans PowerShell depuis le dossier `mediatheque`.
+Installez PHP 8.4.1 ou plus avec `pdo_mysql`, Composer et Docker Desktop. La version verrouillée de Symfony VarExporter nécessite PHP 8.4.1 au minimum. Ouvrez Docker Desktop et attendez que son moteur démarre. Exécutez les commandes suivantes dans PowerShell depuis le dossier `mediatheque`.
 
 ```powershell
 php --ri pdo_mysql
@@ -16,6 +16,8 @@ if (-not (Select-String -Path .env.local -Pattern '^\s*APP_SECRET\s*=' -Quiet)) 
 composer install
 docker compose up -d --wait
 php bin/console lint:container
+php bin/console doctrine:migrations:migrate --no-interaction
+php bin/console app:load-demo
 php -S 127.0.0.1:8000 -t public public/index.php
 ```
 
@@ -24,3 +26,15 @@ Si PHP indique que `pdo_mysql` est absent, lancez `php --ini` pour trouver le fi
 Ouvrez `http://127.0.0.1:8000`. MySQL crée automatiquement la base `mediatheque` au premier démarrage. Le port 3307 et les identifiants fournis sont réservés au développement local. Avec une installation MySQL existante, adaptez `DATABASE_URL` dans `.env.local`.
 
 Arrêtez MySQL avec `docker compose stop`. Les données restent dans le volume Docker.
+
+## Essayer le niveau 1
+
+Ouvrez le back-office à l’adresse `http://127.0.0.1:8000/admin`. Le jeu de démonstration charge 240 œuvres, 280 éditions et 360 exemplaires pour deux sites, ainsi que 60 adhérents et 90 prêts, dont 30 en cours. La commande de chargement laisse les données en place si la base est déjà peuplée.
+
+Dans **Prêts**, utilisez **Ajouter** pour choisir un exemplaire, un adhérent et la date d’emprunt. L’application calcule l’échéance d’après la formule de l’adhérent et refuse l’emprunt si son quota est atteint ou si l’exemplaire est indisponible. Pour clôturer un prêt actif, cliquez sur **Enregistrer le retour** et renseignez la date. Un prêt clôturé propose l’action **Consulter**.
+
+L’administration utilise un contrôleur par ressource dans `src/Controller/Admin/` et un formulaire Symfony par ressource dans `src/Form/Admin/`. Chaque ressource conserve les adresses `/admin/{ressource}`, `/admin/{ressource}/nouveau` et `/admin/{ressource}/{id}`. Les listes affichent 25 lignes par page. Les formulaires utilisent `EnumType` pour les valeurs fixes, `EntityType` pour les relations, Symfony Validator pour les saisies et une protection CSRF liée à la session. Après un enregistrement, l’application revient à la liste et affiche une confirmation.
+
+Le [modèle de données](docs/MODELE.md) présente les tables, leurs relations et les énumérations. Le [journal des décisions](docs/DECISIONS.md) reprend les réponses aux questions de l’énoncé.
+
+Les deux premières étapes du niveau 2 couvrent la création des prêts et les retours. Exécutez `php tests/LoanCreationTest.php` sur une base MySQL locale migrée pour vérifier les formulaires, les règles de prêt, les créations concurrentes et la conservation de la première date de retour. Le test crée et nettoie ses propres données. La file d’attente des réservations, les prolongations et les pénalités relèvent des étapes suivantes. Le back-office est destiné au développement local jusqu’à l’ajout des comptes et des rôles au niveau 3.
