@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use App\Enum\ContributionRole;
+use App\Repository\ContributionRepository;
 use Doctrine\ORM\Mapping as ORM;
 
-#[ORM\Entity]
+#[ORM\Entity(repositoryClass: ContributionRepository::class)]
 #[ORM\Table(name: 'contribution')]
 class Contribution
 {

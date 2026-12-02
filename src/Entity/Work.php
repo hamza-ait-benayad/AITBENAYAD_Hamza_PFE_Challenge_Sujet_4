@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use App\Enum\DocumentFormat;
+use App\Repository\WorkRepository;
 use Doctrine\ORM\Mapping as ORM;
 
-#[ORM\Entity]
+#[ORM\Entity(repositoryClass: WorkRepository::class)]
 #[ORM\Table(name: 'work')]
 class Work
 {

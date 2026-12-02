@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use App\Repository\SubscriptionPlanRepository;
 use Doctrine\ORM\Mapping as ORM;
 
-#[ORM\Entity]
+#[ORM\Entity(repositoryClass: SubscriptionPlanRepository::class)]
 #[ORM\Table(name: 'subscription_plan')]
 class SubscriptionPlan
 {
