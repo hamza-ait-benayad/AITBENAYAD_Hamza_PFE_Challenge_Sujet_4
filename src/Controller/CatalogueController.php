@@ -8,6 +8,7 @@ use App\Entity\Copy;
 use App\Entity\Edition;
 use App\Entity\Work;
 use App\Enum\DocumentFormat;
+use App\Repository\CopyRepository;
 use App\Repository\WorkRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -32,7 +33,7 @@ final class CatalogueController extends AbstractController
     }
 
     #[Route('/catalogue/{id}', name: 'catalogue_show', requirements: ['id' => '[0-9]+'], methods: ['GET'])]
-    public function show(int $id, EntityManagerInterface $em): Response
+    public function show(int $id, EntityManagerInterface $em, CopyRepository $copyRepository): Response
     {
         $work = $em->find(Work::class, $id);
         if ($work === null) {
@@ -64,6 +65,9 @@ final class CatalogueController extends AbstractController
             'work' => $work,
             'editions' => $editions,
             'copiesByEdition' => $copiesByEdition,
+            'borrowableCopies' => $this->isGranted('ROLE_MEMBER')
+                ? array_fill_keys($copyRepository->findBorrowableIdsForWork($work), true)
+                : [],
         ]);
     }
 }

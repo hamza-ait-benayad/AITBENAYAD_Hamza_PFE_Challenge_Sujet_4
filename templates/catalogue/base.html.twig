@@ -1,13 +1,34 @@
-<!DOCTYPE html>
-<html lang="fr">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>{% block title %}Catalogue{% endblock %} | Réseau de médiathèques</title>
-    </head>
-    <body>
-        <main>
-            {% block content %}{% endblock %}
-        </main>
-    </body>
-</html>
+{% extends 'layout.html.twig' %}
+
+{% block body_class %}public-site{% endblock %}
+{% block body %}
+    {% set route = app.request.attributes.get('_route') %}
+    <header class="site-header">
+        <div class="site-header-inner">
+            <a class="brand" href="{{ path('app_home') }}"><span class="brand-mark" aria-hidden="true">M</span> Médiathèque</a>
+            <nav class="site-nav" aria-label="Navigation principale">
+                <a href="{{ path('catalogue_index') }}"{% if route starts with 'catalogue_' %} aria-current="page"{% endif %}>Catalogue</a>
+                {% if is_granted('ROLE_MEMBER') %}
+                    <a href="{{ path('member_area') }}"{% if route == 'member_area' %} aria-current="page"{% endif %}>Mon espace adhérent</a>
+                {% endif %}
+                {% if is_granted('ROLE_LIBRARIAN') %}
+                    <a href="{{ path('admin_home') }}">Back-office</a>
+                {% endif %}
+                {% if app.user %}
+                    {% include '_logout.html.twig' %}
+                {% else %}
+                    <a class="button button-outline" href="{{ path('app_login') }}"{% if route == 'app_login' %} aria-current="page"{% endif %}>Se connecter</a>
+                {% endif %}
+            </nav>
+        </div>
+    </header>
+    <main class="site-main" id="main-content" tabindex="-1">
+        {% for message in app.flashes('success') %}
+            <p class="flash-success" role="status">{{ message }}</p>
+        {% endfor %}
+        {% for message in app.flashes('error') %}
+            <p class="flash-error" role="alert">{{ message }}</p>
+        {% endfor %}
+        {% block content %}{% endblock %}
+    </main>
+{% endblock %}

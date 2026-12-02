@@ -3,16 +3,17 @@
 {% block title %}{{ work.title }}{% endblock %}
 
 {% block content %}
-    <p><a href="{{ path('catalogue_index') }}">Retour au catalogue</a></p>
-    <h1>{{ work.title }}</h1>
-    <p>{{ work.format.label }}</p>
-    {% if work.summary %}
-        <p>{{ work.summary }}</p>
-    {% endif %}
+    <p><a class="back-link" href="{{ path('catalogue_index') }}">← Retour au catalogue</a></p>
+    <header class="page-intro detail-intro">
+        <span class="tag">{{ work.format.label }}</span>
+        <h1>{{ work.title }}</h1>
+        {% if work.summary %}<p>{{ work.summary }}</p>{% endif %}
+    </header>
 
     <h2>Éditions</h2>
+    <div class="edition-grid">
     {% for edition in editions %}
-        <section>
+        <section class="panel edition-card">
             <h3>{{ edition.publisher }} ({{ edition.publicationYear }})</h3>
             {% if edition.coverUrl %}
                 <img src="{{ edition.coverUrl }}" alt="Couverture de {{ work.title }}" width="100" loading="lazy" referrerpolicy="no-referrer">
@@ -26,7 +27,19 @@
             {% else %}
                 <ul>
                     {% for copy in copies %}
-                        <li>{{ copy.branch.name }} ({{ copy.branch.address }}) · Exemplaire {{ copy.barcode }}</li>
+                        <li>
+                            {{ copy.branch.name }} ({{ copy.branch.address }}) · Exemplaire {{ copy.barcode }}
+                            {% if is_granted('ROLE_MEMBER') %}
+                                {% if borrowableCopies[copy.id] is defined %}
+                                    <form method="post" action="{{ path('member_borrow', {id: copy.id}) }}">
+                                        <input type="hidden" name="_token" value="{{ csrf_token('member-borrow-' ~ copy.id) }}">
+                                        <button type="submit" aria-label="Emprunter l’exemplaire {{ copy.barcode }}">Emprunter</button>
+                                    </form>
+                                {% else %}
+                                    · Indisponible
+                                {% endif %}
+                            {% endif %}
+                        </li>
                     {% endfor %}
                 </ul>
             {% endif %}
@@ -34,4 +47,5 @@
     {% else %}
         <p>Aucune édition enregistrée pour cette œuvre.</p>
     {% endfor %}
+    </div>
 {% endblock %}

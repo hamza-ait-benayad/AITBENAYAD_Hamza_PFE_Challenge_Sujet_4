@@ -1,28 +1,31 @@
-<!DOCTYPE html>
-<html lang="fr">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>Réseau de médiathèques</title>
-    </head>
-    <body>
-        <main>
-            <h1>Réseau de médiathèques</h1>
-            <p><a href="{{ path('catalogue_index') }}">Consulter le catalogue</a></p>
-            {% if is_granted('ROLE_MEMBER') %}
-                <p><a href="{{ path('member_area') }}">Mon espace adhérent</a></p>
-            {% endif %}
-            {% if is_granted('ROLE_LIBRARIAN') %}
-                <p><a href="{{ path('admin_home') }}">Accéder au back-office</a></p>
-            {% endif %}
-            {% if app.user %}
-                <form method="post" action="{{ path('app_logout') }}">
-                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('logout') }}">
-                    <button type="submit">Se déconnecter</button>
-                </form>
-            {% else %}
-                <p><a href="{{ path('app_login') }}">Se connecter</a></p>
-            {% endif %}
-        </main>
-    </body>
-</html>
+{% extends 'catalogue/base.html.twig' %}
+
+{% block title %}Accueil{% endblock %}
+
+{% block content %}
+    <section class="hero">
+        <div class="hero-content">
+            <h1>Le réseau des médiathèques</h1>
+            <p>Découvrez les livres, bandes dessinées et DVD disponibles dans le réseau.</p>
+            <form class="hero-search" method="get" action="{{ path('catalogue_index') }}" role="search">
+                <label class="sr-only" for="home-search">Titre, contributeur ou ISBN</label>
+                <input id="home-search" name="q" type="search" placeholder="Un titre, un auteur, un ISBN…">
+                <button type="submit">Rechercher</button>
+            </form>
+            <a class="hero-link" href="{{ path('catalogue_index') }}">Parcourir le catalogue <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="book-art" aria-hidden="true">
+            <span class="book book-one"></span>
+            <span class="book book-two"></span>
+            <span class="book book-three"></span>
+        </div>
+    </section>
+    <section class="collection-section" aria-labelledby="collections">
+        <h2 id="collections">Explorer les collections</h2>
+        <div class="collection-grid">
+            <a class="collection-card collection-book" href="{{ path('catalogue_index', {format: 'book'}) }}"><span>Livres</span><span aria-hidden="true">↗</span></a>
+            <a class="collection-card collection-comic" href="{{ path('catalogue_index', {format: 'comic'}) }}"><span>Bandes dessinées</span><span aria-hidden="true">↗</span></a>
+            <a class="collection-card collection-dvd" href="{{ path('catalogue_index', {format: 'dvd'}) }}"><span>DVD</span><span aria-hidden="true">↗</span></a>
+        </div>
+    </section>
+{% endblock %}

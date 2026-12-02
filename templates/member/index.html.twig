@@ -3,10 +3,14 @@
 {% block title %}Mon espace adhérent{% endblock %}
 
 {% block content %}
-    <p><a href="{{ path('app_home') }}">Retour à l’accueil</a></p>
-    <h1>Mon espace adhérent</h1>
+    <header class="page-intro">
+        <h1>Mon espace adhérent</h1>
+        <p>Consultez vos échéances, vos retraits et votre historique.</p>
+        <a class="button" href="{{ path('catalogue_index') }}">Trouver un document à emprunter</a>
+    </header>
 
-    <section aria-labelledby="active-loans">
+    <div class="member-grid">
+    <section class="panel member-panel" aria-labelledby="active-loans">
         <h2 id="active-loans">Prêts en cours</h2>
         {% for loan in activeLoans %}
             {% if loop.first %}<ul>{% endif %}
@@ -22,7 +26,7 @@
         {% endfor %}
     </section>
 
-    <section aria-labelledby="reservations">
+    <section class="panel member-panel" aria-labelledby="reservations">
         <h2 id="reservations">Mes réservations</h2>
         {% for reservation in reservations %}
             {% if loop.first %}<ul>{% endif %}
@@ -40,7 +44,7 @@
         {% endfor %}
     </section>
 
-    <section aria-labelledby="loan-history">
+    <section class="panel member-panel member-history" aria-labelledby="loan-history">
         <h2 id="loan-history">Historique des prêts</h2>
         {% for loan in loanHistory %}
             {% if loop.first %}<ul>{% endif %}
@@ -58,4 +62,5 @@
             <p>Votre historique est vide.</p>
         {% endfor %}
     </section>
+    </div>
 {% endblock %}

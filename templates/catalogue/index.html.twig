@@ -2,35 +2,44 @@
 
 {% block content %}
     {% set hasFilters = search is not empty or format is not empty %}
-    <p><a href="{{ path('app_home') }}">Retour à l’accueil</a></p>
-    <h1>Catalogue</h1>
-    <form method="get" action="{{ path('catalogue_index') }}" role="search">
-        <label for="catalogue-search">Titre, contributeur ou ISBN</label>
-        <input id="catalogue-search" name="q" type="search" value="{{ search }}">
-        <label for="catalogue-format">Support</label>
-        <select id="catalogue-format" name="format">
+    <header class="page-intro"><h1>Catalogue</h1><p>Recherchez une œuvre dans les collections du réseau.</p></header>
+    <form class="search-panel" method="get" action="{{ path('catalogue_index') }}" role="search">
+        <div>
+            <label for="catalogue-search">Titre, contributeur ou ISBN</label>
+            <input id="catalogue-search" name="q" type="search" value="{{ search }}" placeholder="Ex. Les carnets de l’Atlas">
+        </div>
+        <div>
+            <label for="catalogue-format">Support</label>
+            <select id="catalogue-format" name="format">
             <option value="">Tous les supports</option>
             {% for option in formats %}
                 <option value="{{ option.value }}"{% if option.value == format %} selected{% endif %}>{{ option.label }}</option>
             {% endfor %}
-        </select>
+            </select>
+        </div>
         <button type="submit">Rechercher</button>
         {% if hasFilters %}
             <a href="{{ path('catalogue_index') }}">Réinitialiser</a>
         {% endif %}
     </form>
     {% if works is empty %}
-        <p>{{ hasFilters ? 'Aucune œuvre ne correspond à votre recherche.' : 'Le catalogue ne contient encore aucune œuvre.' }}</p>
+        <p class="empty-state">{{ hasFilters ? 'Aucune œuvre ne correspond à votre recherche.' : 'Le catalogue ne contient encore aucune œuvre.' }}</p>
     {% else %}
-        <p>{{ total }} {{ total == 1 ? 'œuvre' : 'œuvres' }}</p>
-        <ul>
+        <p class="result-count">{{ total }} {{ total == 1 ? 'œuvre' : 'œuvres' }}</p>
+        <ul class="catalogue-grid">
             {% for work in works %}
-                <li><a href="{{ path('catalogue_show', {id: work.id}) }}">{{ work.title }}</a> · {{ work.format.label }}</li>
+                <li>
+                    <a class="work-card work-card-{{ work.format.value }}" href="{{ path('catalogue_show', {id: work.id}) }}">
+                        <span class="work-icon" aria-hidden="true"></span>
+                        <span><span class="work-format">{{ work.format.label }}</span><strong>{{ work.title }}</strong></span>
+                        <span class="card-arrow" aria-hidden="true">↗</span>
+                    </a>
+                </li>
             {% endfor %}
         </ul>
     {% endif %}
     {% if lastPage > 1 %}
-        <nav aria-label="Pagination du catalogue">
+        <nav class="pagination" aria-label="Pagination du catalogue">
             {% if page > 1 %}<a href="{{ path('catalogue_index', {q: search, format: format, page: page - 1}) }}">Précédente</a>{% endif %}
             <span>Page {{ page }} sur {{ lastPage }}</span>
             {% if page < lastPage %}<a href="{{ path('catalogue_index', {q: search, format: format, page: page + 1}) }}">Suivante</a>{% endif %}
