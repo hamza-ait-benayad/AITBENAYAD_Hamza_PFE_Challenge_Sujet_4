@@ -37,4 +37,10 @@ L’administration utilise un contrôleur par ressource dans `src/Controller/Adm
 
 Le [modèle de données](docs/MODELE.md) présente les tables, leurs relations et les énumérations. Le [journal des décisions](docs/DECISIONS.md) reprend les réponses aux questions de l’énoncé.
 
-Les deux premières étapes du niveau 2 couvrent la création des prêts et les retours. Exécutez `php tests/LoanCreationTest.php` sur une base MySQL locale migrée pour vérifier les formulaires, les règles de prêt, les créations concurrentes et la conservation de la première date de retour. Le test crée et nettoie ses propres données. La file d’attente des réservations, les prolongations et les pénalités relèvent des étapes suivantes. Le back-office est destiné au développement local jusqu’à l’ajout des comptes et des rôles au niveau 3.
+Dans **Réservations**, ajoutez une demande avec le statut **En attente**. Au retour d’un exemplaire en bon état au site de retrait, la première demande de l’œuvre passe à **À retirer**. Le prêt au premier adhérent de la file clôture sa réservation. La liste des réservations affiche la date limite de retrait.
+
+Sur la fiche d’un prêt actif, **Prolonger le prêt** ajoute la durée de la formule d’abonnement à l’échéance. Une réservation active de l’œuvre bloque la prolongation.
+
+À la clôture d’un prêt, indiquez la date du retour ou du constat de perte et, si nécessaire, l’état de l’exemplaire. La fiche du prêt clôturé affiche la pénalité de retard calculée à 1 MAD par jour calendaire après l’échéance.
+
+Exécutez `php tests/LoanCreationTest.php` sur une base MySQL locale migrée pour vérifier les formulaires, les prêts concurrents, les retours, la file d’attente, les prolongations et les pénalités. Le test crée et nettoie ses propres données. Le back-office est destiné au développement local jusqu’à l’ajout des comptes et des rôles au niveau 3.

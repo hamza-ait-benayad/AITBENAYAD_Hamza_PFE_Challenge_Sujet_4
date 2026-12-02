@@ -23,3 +23,21 @@ La création verrouille l’exemplaire puis l’adhérent dans une transaction M
 ## 2 décembre 2026 — Retour d’un prêt
 
 L’action dédiée valide la date, verrouille le prêt dans la transaction et l’enregistre une seule fois. Une deuxième demande conserve la première date. Le prêt clôturé libère une place dans le quota de l’adhérent et l’exemplaire peut être prêté de nouveau s’il remplit les conditions.
+
+## 2 décembre 2026 — File d’attente des réservations
+
+La file est commune à toutes les éditions d’une œuvre. Les demandes actives sont classées par date de réservation, puis par identifiant pour les demandes du même jour. Un prêt et un retour verrouillent cette file dans leur transaction.
+
+Au retour d’un exemplaire en bon état sur le site de retrait de la première demande, celle-ci passe à « À retirer » jusqu’à la fin du troisième jour ouvré suivant. Le calcul exclut le samedi et le dimanche. Une opération de prêt ou de retour enregistre les expirations à partir de sa date. Un prêt au premier adhérent de la file, sur son site de retrait, clôture sa demande.
+
+Un retour sur un autre site conserve la priorité de la demande. L’équipe organise le transfert manuellement. Les réservations déjà au statut « À retirer » sans date limite conservent leur statut jusqu’à leur retrait ou leur mise à jour.
+
+## 2 décembre 2026 — Prolongation d’un prêt
+
+La prolongation ajoute la durée actuelle de la formule d’abonnement à l’échéance du prêt, en jours calendaires. Elle est réservée aux prêts en cours et est refusée tant qu’une réservation active de l’œuvre attend d’être servie. Une demande basée sur une ancienne échéance est refusée pour éviter une double prolongation.
+
+## 2 décembre 2026 — Retards et état des exemplaires
+
+Le tarif retenu pour le projet est de 1 MAD par jour calendaire après l’échéance. La pénalité est calculée à la clôture et stockée en centimes. Les prêts déjà clôturés lors de la migration conservent une pénalité à zéro.
+
+Le bibliothécaire peut indiquer que l’exemplaire est abîmé au retour ou le déclarer perdu à la date du constat. Dans les deux cas, le prêt est clôturé, la place dans le quota est libérée et l’exemplaire est exclu des nouveaux prêts et de l’attribution aux réservations. Une deuxième soumission conserve la première clôture.
