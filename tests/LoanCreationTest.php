@@ -52,6 +52,14 @@ function expect(bool $condition, string $message): void
     }
 }
 
+function attachSession(Request $request, Session $session): void
+{
+    $request->setSession($session);
+    if ($session->getId() !== '') {
+        $request->cookies->set($session->getName(), $session->getId());
+    }
+}
+
 function insert(Connection $db, string $table, array $data): int
 {
     $db->insert($table, $data);
@@ -119,6 +127,16 @@ try {
             'plan_id' => $plan, 'full_name' => 'Test', 'email' => "$suffix-$index@example.test", 'joined_on' => '2026-01-01',
         ]);
     }
+    $accountPassword = bin2hex(random_bytes(16));
+    $accountHash = password_hash($accountPassword, PASSWORD_BCRYPT);
+    foreach (['MEMBER', 'LIBRARIAN', 'ADMIN'] as $role) {
+        insert($db, 'user_account', [
+            'email' => "$suffix-$role@example.test",
+            'password' => $accountHash,
+            'role' => 'ROLE_'.$role,
+            'member_id' => $role === 'MEMBER' ? $members[4] : null,
+        ]);
+    }
     $copies = [];
     foreach (['good', 'good', 'good', 'lost', 'good', 'good', 'good', 'good', 'good'] as $index => $condition) {
         $copies[] = insert($db, 'copy', [
@@ -160,9 +178,42 @@ try {
         [$copies[5], $members[3]], [$copies[6], $members[3]],
     ]) === ['created', 'member'], 'Concurrent requests exceeded the member quota.');
 
-    $session = new Session(new MockArraySessionStorage());
+    $send = static function (Session $session, string $path, string $method = 'GET', array $data = []) use ($kernel): \Symfony\Component\HttpFoundation\Response {
+        $request = Request::create($path, $method, $data);
+        attachSession($request, $session);
+        $response = $kernel->handle($request);
+        $kernel->terminate($request, $response);
+
+        return $response;
+    };
+    $login = static function (string $role) use ($send, $suffix, $accountPassword): Session {
+        $session = new Session(new MockArraySessionStorage());
+        $response = $send($session, '/connexion');
+        expect($response->getStatusCode() === 200, 'Login form must be reachable.');
+        expect(preg_match('/name="_csrf_token" value="([^"]+)"/', $response->getContent(), $token) === 1, 'Login CSRF token missing.');
+        $response = $send($session, '/connexion', 'POST', [
+            '_username' => "$suffix-$role@example.test",
+            '_password' => $accountPassword,
+            '_csrf_token' => $token[1],
+        ]);
+        expect($response->getStatusCode() === 302 && $response->headers->get('Location') !== '/connexion', 'Login failed.');
+
+        return $session;
+    };
+    $anonymous = new Session(new MockArraySessionStorage());
+    expect($send($anonymous, '/catalogue')->getStatusCode() === 200, 'Catalogue should stay public.');
+    expect($send($anonymous, '/admin')->getStatusCode() === 302, 'Anonymous users should be prompted to sign in.');
+    $memberSession = $login('MEMBER');
+    expect($send($memberSession, '/admin')->getStatusCode() === 403, 'Members should not reach the back office.');
+    $memberHome = $send($memberSession, '/');
+    expect(preg_match('/name="_csrf_token" value="([^"]+)"/', $memberHome->getContent(), $logoutToken) === 1, 'Logout token missing.');
+    expect($send($memberSession, '/deconnexion', 'POST', ['_csrf_token' => $logoutToken[1]])->getStatusCode() === 302, 'Logout should redirect.');
+    expect($send($memberSession, '/admin')->getStatusCode() === 302, 'Logged-out users should be prompted to sign in.');
+    expect($send($login('ADMIN'), '/admin/subscription-plan')->getStatusCode() === 200, 'Administrators should manage subscription plans.');
+    $session = $login('LIBRARIAN');
+    expect($send($session, '/admin/subscription-plan')->getStatusCode() === 403, 'Librarians should not manage subscription plans.');
     $request = Request::create('/admin/loan/nouveau');
-    $request->setSession($session);
+    attachSession($request, $session);
     $response = $kernel->handle($request);
     $html = $response->getContent();
     expect($response->getStatusCode() === 200 && !str_contains($html, 'name="dueOn"'), 'Due date should not be editable on creation.');
@@ -173,7 +224,7 @@ try {
     ];
     foreach ([[['dueOn' => '2028-01-01'], 422], [[], 303], [[], 422]] as [$extra, $status]) {
         $request = Request::create('/admin/loan/nouveau', 'POST', $data + $extra);
-        $request->setSession($session);
+        attachSession($request, $session);
         $response = $kernel->handle($request);
         $kernel->terminate($request, $response);
         expect($response->getStatusCode() === $status, 'Unexpected loan form response.');
@@ -183,7 +234,7 @@ try {
     $id = $db->fetchOne('SELECT id FROM loan WHERE copy_id = ?', [$copies[7]]);
     $returnPath = "/admin/loan/$id/retour";
     $request = Request::create($returnPath);
-    $request->setSession($session);
+    attachSession($request, $session);
     $response = $kernel->handle($request);
     expect($response->getStatusCode() === 200, 'Return form is missing.');
     expect(preg_match('/name="loan_return\[_token\]"[^>]*value="([^"]+)"/', $response->getContent(), $token) === 1, 'Return form CSRF token is missing.');
@@ -192,14 +243,14 @@ try {
 
     foreach (['invalid-token' => '2027-01-14', $extensionToken[1] => '2027-01-28'] as $csrf => $expectedDueOn) {
         $request = Request::create("/admin/loan/$id/prolonger", 'POST', ['_token' => $csrf]);
-        $request->setSession($session);
+        attachSession($request, $session);
         $response = $kernel->handle($request);
         $kernel->terminate($request, $response);
         expect($response->getStatusCode() === 303, 'Extension form must redirect.');
         expect($db->fetchOne('SELECT due_on FROM loan WHERE id = ?', [$id]) === $expectedDueOn, 'Extension form saved an unexpected deadline.');
     }
     $request = Request::create("/admin/loan/$id/prolonger", 'POST', ['_token' => $extensionToken[1]]);
-    $request->setSession($session);
+    attachSession($request, $session);
     $response = $kernel->handle($request);
     $kernel->terminate($request, $response);
     expect($db->fetchOne('SELECT due_on FROM loan WHERE id = ?', [$id]) === '2027-01-28', 'A repeated submission extended the loan twice.');
@@ -211,7 +262,7 @@ try {
         ['2027-01-02', $token[1], 303],
     ] as [$date, $csrf, $expectedStatus]) {
         $request = Request::create($returnPath, 'POST', ['loan_return' => ['_token' => $csrf, 'returnedOn' => $date]]);
-        $request->setSession($session);
+        attachSession($request, $session);
         $response = $kernel->handle($request);
         $kernel->terminate($request, $response);
         expect($response->getStatusCode() === $expectedStatus, 'Unexpected return form response.');
@@ -227,7 +278,7 @@ try {
         'A return changed protected loan fields.',
     );
     $request = Request::create("/admin/loan/$id", 'POST', ['returnedOn' => '']);
-    $request->setSession($session);
+    attachSession($request, $session);
     $response = $kernel->handle($request);
     $kernel->terminate($request, $response);
     expect($response->getStatusCode() === 405, 'The generic edit route must reject writes.');
@@ -253,7 +304,7 @@ try {
     $assigned = $db->fetchAssociative('SELECT status, ready_until FROM reservation WHERE id = ?', [$first]);
     expect($assigned === ['status' => 'ready', 'ready_until' => '2027-01-13'], 'The first reservation must be held for three weekdays.');
     $request = Request::create('/admin/reservation');
-    $request->setSession($session);
+    attachSession($request, $session);
     $response = $kernel->handle($request);
     $kernel->terminate($request, $response);
     expect($response->getStatusCode() === 200 && str_contains($response->getContent(), '13/01/2027'), 'The reservation list must display the pickup deadline.');
@@ -282,7 +333,10 @@ try {
 
     echo "Loan creation, concurrency, reservations, extensions, penalties and copy condition passed.\n";
 } finally {
-    $db->transactional(static function (Connection $db) use ($copies, $members, $plan, $edition, $work, $branch, $destination, $transfer): void {
+    $db->transactional(static function (Connection $db) use ($copies, $members, $plan, $edition, $work, $branch, $destination, $transfer, $suffix): void {
+        foreach (['MEMBER', 'LIBRARIAN', 'ADMIN'] as $role) {
+            $db->delete('user_account', ['email' => "$suffix-$role@example.test"]);
+        }
         $db->delete('reservation', ['work_id' => $work]);
         $db->delete('transfer', ['id' => $transfer]);
         foreach ($copies as $copy) {

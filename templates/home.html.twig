@@ -9,7 +9,17 @@
         <main>
             <h1>Réseau de médiathèques</h1>
             <p><a href="{{ path('catalogue_index') }}">Consulter le catalogue</a></p>
-            <p><a href="{{ path('admin_home') }}">Accéder au back-office</a></p>
+            {% if is_granted('ROLE_LIBRARIAN') %}
+                <p><a href="{{ path('admin_home') }}">Accéder au back-office</a></p>
+            {% endif %}
+            {% if app.user %}
+                <form method="post" action="{{ path('app_logout') }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('logout') }}">
+                    <button type="submit">Se déconnecter</button>
+                </form>
+            {% else %}
+                <p><a href="{{ path('app_login') }}">Se connecter</a></p>
+            {% endif %}
         </main>
     </body>
 </html>
