@@ -57,3 +57,5 @@ php bin/console app:create-account adherent@example.test member --member-id=42
 ```
 
 La connexion se fait via `/connexion`. Le catalogue reste public. Les bibliothécaires accèdent au back-office et les administrateurs peuvent aussi gérer les formules d’abonnement. Les adhérents peuvent se connecter avec leur compte lié à leur fiche.
+
+Dans `/catalogue`, recherchez une œuvre par titre, nom de contributeur ou ISBN. Le filtre par support et la recherche peuvent être combinés. Les résultats sont affichés par pages de 25 œuvres.

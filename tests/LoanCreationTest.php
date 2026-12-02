@@ -119,7 +119,14 @@ try {
     $branch = insert($db, 'branch', ['name' => 'Test '.$suffix, 'address' => 'Test']);
     $destination = insert($db, 'branch', ['name' => 'Destination '.$suffix, 'address' => 'Test']);
     $work = insert($db, 'work', ['title' => 'Test '.$suffix, 'format' => 'book']);
-    $edition = insert($db, 'edition', ['work_id' => $work, 'publisher' => 'Test', 'publication_year' => 2026]);
+    $isbn = '978'.random_int(1000000000, 9999999999);
+    $edition = insert($db, 'edition', ['work_id' => $work, 'publisher' => 'Test', 'publication_year' => 2026, 'isbn' => $isbn]);
+    $contributor = insert($db, 'contributor', ['name' => 'Auteur '.$suffix]);
+    insert($db, 'contribution', ['work_id' => $work, 'contributor_id' => $contributor, 'role' => 'author']);
+    $catalogueWorks = [];
+    for ($index = 1; $index <= 25; ++$index) {
+        $catalogueWorks[] = insert($db, 'work', ['title' => "Test $suffix $index", 'format' => 'book']);
+    }
     $plan = insert($db, 'subscription_plan', ['name' => 'Test '.$suffix, 'loan_limit' => 1, 'loan_days' => 7]);
     $members = [];
     for ($index = 0; $index < 5; ++$index) {
@@ -202,6 +209,17 @@ try {
     };
     $anonymous = new Session(new MockArraySessionStorage());
     expect($send($anonymous, '/catalogue')->getStatusCode() === 200, 'Catalogue should stay public.');
+    $catalogueLink = 'href="/catalogue/'.$work.'"';
+    foreach (['Test '.$suffix, 'Auteur '.$suffix, substr($isbn, 0, 3).'-'.substr($isbn, 3)] as $query) {
+        $response = $send($anonymous, '/catalogue?'.http_build_query(['q' => $query, 'format' => 'book']));
+        expect($response->getStatusCode() === 200 && str_contains($response->getContent(), $catalogueLink), 'Catalogue search missed a matching work.');
+    }
+    foreach ([['q' => 'Auteur '.$suffix, 'format' => 'dvd'], ['q' => 'Test '.$suffix.'%']] as $filters) {
+        $response = $send($anonymous, '/catalogue?'.http_build_query($filters));
+        expect($response->getStatusCode() === 200 && str_contains($response->getContent(), 'Aucune œuvre ne correspond'), 'Unexpected catalogue match.');
+    }
+    $response = $send($anonymous, '/catalogue?'.http_build_query(['q' => 'Test '.$suffix, 'format' => 'book', 'page' => 2]));
+    expect($response->getStatusCode() === 200 && str_contains($response->getContent(), 'Page 2 sur 2'), 'Catalogue pagination did not keep the search.');
     expect($send($anonymous, '/admin')->getStatusCode() === 302, 'Anonymous users should be prompted to sign in.');
     $memberSession = $login('MEMBER');
     expect($send($memberSession, '/admin')->getStatusCode() === 403, 'Members should not reach the back office.');
@@ -333,7 +351,7 @@ try {
 
     echo "Loan creation, concurrency, reservations, extensions, penalties and copy condition passed.\n";
 } finally {
-    $db->transactional(static function (Connection $db) use ($copies, $members, $plan, $edition, $work, $branch, $destination, $transfer, $suffix): void {
+    $db->transactional(static function (Connection $db) use ($copies, $members, $plan, $edition, $work, $branch, $destination, $transfer, $suffix, $contributor, $catalogueWorks): void {
         foreach (['MEMBER', 'LIBRARIAN', 'ADMIN'] as $role) {
             $db->delete('user_account', ['email' => "$suffix-$role@example.test"]);
         }
@@ -348,7 +366,12 @@ try {
         }
         $db->delete('subscription_plan', ['id' => $plan]);
         $db->delete('edition', ['id' => $edition]);
+        $db->delete('contribution', ['contributor_id' => $contributor]);
+        $db->delete('contributor', ['id' => $contributor]);
         $db->delete('work', ['id' => $work]);
+        foreach ($catalogueWorks as $catalogueWork) {
+            $db->delete('work', ['id' => $catalogueWork]);
+        }
         $db->delete('branch', ['id' => $branch]);
         $db->delete('branch', ['id' => $destination]);
     });

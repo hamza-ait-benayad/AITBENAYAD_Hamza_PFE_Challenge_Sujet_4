@@ -7,18 +7,27 @@ namespace App\Controller;
 use App\Entity\Copy;
 use App\Entity\Edition;
 use App\Entity\Work;
+use App\Enum\DocumentFormat;
+use App\Repository\WorkRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
 final class CatalogueController extends AbstractController
 {
     #[Route('/catalogue', name: 'catalogue_index', methods: ['GET'])]
-    public function index(EntityManagerInterface $em): Response
+    public function index(Request $request, WorkRepository $repository): Response
     {
-        return $this->render('catalogue/index.html.twig', [
-            'works' => $em->getRepository(Work::class)->findBy([], ['title' => 'ASC', 'id' => 'ASC']),
+        $search = trim($request->query->getString('q'));
+        $format = DocumentFormat::tryFrom($request->query->getString('format'));
+        $results = $repository->searchCatalogue($search, $format, $request->query->getInt('page', 1));
+
+        return $this->render('catalogue/index.html.twig', $results + [
+            'search' => $search,
+            'format' => $format?->value ?? '',
+            'formats' => DocumentFormat::cases(),
         ]);
     }
 
