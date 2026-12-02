@@ -1,0 +1,63 @@
+{% extends 'admin/base.html.twig' %}
+
+{% block content %}
+    <h1>{{ title }}</h1>
+    {% if error %}<p class="flash-error" role="alert">{{ error }}</p>{% endif %}
+    <form method="post" action="{{ path('admin_catalogue_import') }}">
+        <input type="hidden" name="action" value="preview">
+        <input type="hidden" name="_token" value="{{ csrf_token('isbn-preview') }}">
+        <label for="import-isbns">ISBN</label>
+        <p id="isbn-help">Saisissez jusqu’à 20 ISBN, un par ligne.</p>
+        <textarea id="import-isbns" name="isbns" rows="4" maxlength="1000" aria-describedby="isbn-help" required>{{ input }}</textarea>
+        <button type="submit">Rechercher sur Open Library</button>
+    </form>
+
+    {% if preview %}
+        <h2>Notices à vérifier</h2>
+        <form method="post" action="{{ path('admin_catalogue_import') }}">
+            <input type="hidden" name="action" value="import">
+            <input type="hidden" name="_token" value="{{ csrf_token('isbn-import-' ~ preview.key) }}">
+            {% for isbn, notice in preview.notices %}
+                <fieldset>
+                    <legend>{{ isbn }}</legend>
+                    {% if existing[isbn] is defined %}
+                        <p>ISBN déjà enregistré pour « {{ existing[isbn].work.title }} ».</p>
+                        <a href="{{ path('admin_edition_edit', {id: existing[isbn].id}) }}">Consulter l’édition existante</a>
+                        {% if notice.found %}
+                            <p>Open Library indique « {{ notice.title }} », {{ notice.publisher }}{% if notice.year %} ({{ notice.year }}){% endif %}.</p>
+                        {% endif %}
+                    {% else %}
+                        {% if notice.cover %}
+                            <img src="{{ notice.cover }}" alt="Couverture proposée" width="100" loading="lazy" referrerpolicy="no-referrer">
+                        {% endif %}
+                        {% if not notice.found %}
+                            <p>Notice introuvable sur Open Library. Vous pouvez renseigner les champs manuellement.</p>
+                        {% endif %}
+                        <div>
+                            <label for="selected-{{ isbn }}">Importer cet ISBN</label>
+                            <input id="selected-{{ isbn }}" name="rows[{{ isbn }}][selected]" type="checkbox" value="1"{% if notice.selected %} checked{% endif %}>
+                        </div>
+                        <label for="title-{{ isbn }}">Titre de la nouvelle œuvre</label>
+                        <input id="title-{{ isbn }}" name="rows[{{ isbn }}][title]" maxlength="200" value="{{ notice.title }}">
+                        <label for="authors-{{ isbn }}">Auteurs de la nouvelle œuvre (un par ligne)</label>
+                        <textarea id="authors-{{ isbn }}" name="rows[{{ isbn }}][authors]" rows="2">{{ notice.authors }}</textarea>
+                        <label for="format-{{ isbn }}">Support de la nouvelle œuvre</label>
+                        <select id="format-{{ isbn }}" name="rows[{{ isbn }}][format]">
+                            <option value="book"{% if notice.format.value == 'book' %} selected{% endif %}>Livre</option>
+                            <option value="comic"{% if notice.format.value == 'comic' %} selected{% endif %}>BD</option>
+                        </select>
+                        <label for="work-{{ isbn }}">Identifiant de l’œuvre existante (facultatif)</label>
+                        <input id="work-{{ isbn }}" name="rows[{{ isbn }}][workId]" inputmode="numeric" value="{{ notice.workId }}">
+                        <label for="publisher-{{ isbn }}">Éditeur</label>
+                        <input id="publisher-{{ isbn }}" name="rows[{{ isbn }}][publisher]" maxlength="120" value="{{ notice.publisher }}">
+                        <label for="year-{{ isbn }}">Année de publication</label>
+                        <input id="year-{{ isbn }}" name="rows[{{ isbn }}][year]" inputmode="numeric" maxlength="4" value="{{ notice.year }}">
+                    {% endif %}
+                </fieldset>
+            {% endfor %}
+            {% if preview.notices|length > existing|length %}
+                <button type="submit">Enregistrer les notices sélectionnées</button>
+            {% endif %}
+        </form>
+    {% endif %}
+{% endblock %}

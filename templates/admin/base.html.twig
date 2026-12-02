@@ -19,6 +19,7 @@
         form { max-width: 36rem; padding: 1.25rem; border: 1px solid #dce5df; background: white; }
         label { display: block; font-weight: 600; }
         input, select, textarea { box-sizing: border-box; width: 100%; margin: .25rem 0; padding: .5rem; font: inherit; }
+        input[type="checkbox"] { width: auto; }
         button, .button { display: inline-block; padding: .5rem .85rem; border: 0; border-radius: .25rem; background: #17443c; color: white; font: inherit; text-decoration: none; cursor: pointer; }
         form ul { color: #9a2020; }
         form > div > div { margin-bottom: 1rem; }
@@ -32,6 +33,7 @@
     <a href="{{ path('app_home') }}">Réseau de médiathèques</a>
     <nav aria-label="Gestion">
         <a href="{{ path('admin_statistics') }}"{% if resource == 'admin_statistics' %} aria-current="page"{% endif %}>Statistiques</a>
+        <a href="{{ path('admin_catalogue_import') }}"{% if resource == 'admin_catalogue_import' %} aria-current="page"{% endif %}>Importer par ISBN</a>
         {% for route, label in resources %}
             {% if route != 'admin_subscription_plan' or is_granted('ROLE_ADMIN') %}
                 <a href="{{ path(route ~ '_index') }}"{% if route == resource %} aria-current="page"{% endif %}>{{ label }}</a>

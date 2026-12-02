@@ -29,16 +29,21 @@ class Edition
     #[ORM\Column(name: 'isbn', type: 'string', length: 13, unique: true, nullable: true)]
     private ?string $isbn;
 
+    #[ORM\Column(name: 'cover_url', length: 255, nullable: true)]
+    private ?string $coverUrl;
+
     public function __construct(
         Work $work,
         string $publisher,
         int $publicationYear,
         ?string $isbn,
+        ?string $coverUrl = null,
     ) {
         $this->setWork($work);
         $this->setPublisher($publisher);
         $this->setPublicationYear($publicationYear);
         $this->setIsbn($isbn);
+        $this->coverUrl = $coverUrl;
     }
 
     public function getId(): ?int
@@ -84,6 +89,11 @@ class Edition
     public function getIsbn(): ?string
     {
         return $this->isbn;
+    }
+
+    public function getCoverUrl(): ?string
+    {
+        return $this->coverUrl;
     }
 
     public function setIsbn(?string $isbn): void

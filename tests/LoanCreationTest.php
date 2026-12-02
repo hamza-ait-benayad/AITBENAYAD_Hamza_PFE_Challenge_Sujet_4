@@ -10,10 +10,15 @@ use App\Entity\SubscriptionPlan;
 use App\Enum\CopyCondition;
 use App\Kernel;
 use App\Service\LoanService;
+use App\Service\CatalogueImportService;
+use App\Service\OpenLibraryClient;
 use App\Service\ReservationService;
 use App\Exception\LoanRejected;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\Dotenv\Dotenv;
+use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
@@ -159,6 +164,13 @@ try {
     throw $error;
 }
 
+$importIsbnBase = '978'.random_int(100000000, 999999999);
+for ($digit = 0; $digit < 10; ++$digit) {
+    $importIsbn = $importIsbnBase.$digit;
+    if (OpenLibraryClient::normalizeIsbn($importIsbn) !== null) {
+        break;
+    }
+}
 try {
     expect($em->find(SubscriptionPlan::class, $plan)->getLoanDays() === 7, 'Expected a cached plan.');
     expect($em->find(Copy::class, $copies[2])->getConditionStatus() === CopyCondition::GOOD, 'Expected a cached copy.');
@@ -372,9 +384,45 @@ try {
     expect(str_contains($turnoverAndRanking, $catalogueLink), 'Ranking should include the borrowed work.');
     expect(!str_contains($neverBorrowed, $catalogueLink), 'An already borrowed work should be excluded from the never-borrowed list.');
 
+    $response = $send($session, '/admin/import-isbn');
+    expect($response->getStatusCode() === 200 && str_contains($response->getContent(), 'Rechercher sur Open Library'), 'The ISBN import form should open.');
+    expect(OpenLibraryClient::normalizeIsbn('0-14-032872-6') === '9780140328721', 'ISBN-10 conversion failed.');
+    expect(OpenLibraryClient::normalizeIsbn('9780140328720') === null, 'ISBN checksum validation failed.');
+    $http = new MockHttpClient(new MockResponse(json_encode(['ISBN:'.$importIsbn => [
+        'title' => 'Import '.$suffix, 'publishers' => [['name' => 'Éditeur test']], 'publish_date' => 'May 2009',
+        'authors' => [['name' => 'Auteur import '.$suffix]],
+        'cover' => ['medium' => 'https://covers.openlibrary.org/b/id/5546156-M.jpg'],
+    ]], JSON_THROW_ON_ERROR)));
+    $client = new OpenLibraryClient($http, new ArrayAdapter());
+    $notices = $client->lookup([$importIsbn, '9780140328721']);
+    expect($notices[$importIsbn]['year'] === '2009' && !$notices['9780140328721']['found'], 'The Open Library response was not mapped correctly.');
+    expect($client->lookup(['9780140328721', $importIsbn]) === $notices && $http->getRequestsCount() === 1, 'The batch was not cached.');
+    $importer = new CatalogueImportService($em);
+    $rows = [$importIsbn => $notices[$importIsbn] + ['workId' => '', 'format' => \App\Enum\DocumentFormat::BOOK, 'selected' => true]];
+    $session->set('open_library_preview', ['key' => bin2hex(random_bytes(16)), 'input' => $importIsbn, 'notices' => $rows]);
+    $response = $send($session, '/admin/import-isbn');
+    expect($response->getStatusCode() === 200 && str_contains($response->getContent(), 'Import '.$suffix), 'The imported notice should appear in the preview.');
+    expect(preg_match_all('/name="_token" value="([^"]+)"/', $response->getContent(), $importTokens) === 2, 'The preview must include a confirmation token.');
+    $response = $send($session, '/admin/import-isbn', 'POST', [
+        'action' => 'import', '_token' => $importTokens[1][1],
+        'rows' => [$importIsbn => ['selected' => '1', 'publisher' => 'Éditeur corrigé']],
+    ]);
+    expect($response->getStatusCode() === 303, 'The confirmed import should redirect.');
+    expect($importer->import($rows) === ['created' => 0, 'skipped' => 1], 'Duplicate ISBN should be skipped.');
+    $imported = $db->fetchAssociative('SELECT * FROM edition WHERE isbn = ?', [$importIsbn]);
+    expect($imported['publisher'] === 'Éditeur corrigé' && $imported['cover_url'] === $notices[$importIsbn]['cover'], 'Confirmed metadata was not saved.');
+    expect(str_contains($send($anonymous, '/catalogue/'.$imported['work_id'])->getContent(), $imported['cover_url']), 'The catalogue should display the imported cover.');
+
     echo "Loan creation, concurrency, reservations, extensions, penalties and copy condition passed.\n";
 } finally {
-    $db->transactional(static function (Connection $db) use ($copies, $members, $plan, $edition, $work, $branch, $destination, $transfer, $suffix, $contributor, $catalogueWorks): void {
+    $db->transactional(static function (Connection $db) use ($copies, $members, $plan, $edition, $work, $branch, $destination, $transfer, $suffix, $contributor, $catalogueWorks, $importIsbn): void {
+        $db->delete('edition', ['isbn' => $importIsbn]);
+        $importedAuthor = $db->fetchOne('SELECT id FROM contributor WHERE name = ?', ['Auteur import '.$suffix]);
+        if ($importedAuthor !== false) {
+            $db->delete('contribution', ['contributor_id' => $importedAuthor]);
+            $db->delete('contributor', ['id' => $importedAuthor]);
+        }
+        $db->delete('work', ['title' => 'Import '.$suffix]);
         foreach (['MEMBER', 'LIBRARIAN', 'ADMIN'] as $role) {
             $db->delete('user_account', ['email' => "$suffix-$role@example.test"]);
         }

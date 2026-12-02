@@ -63,3 +63,9 @@ Dans `/catalogue`, recherchez une œuvre par titre, nom de contributeur ou ISBN.
 Après connexion avec un compte adhérent, ouvrez **Mon espace adhérent** depuis l’accueil. Vous y trouverez vos prêts en cours et leurs échéances, vos réservations avec leur site de retrait et votre historique de prêts.
 
 Dans le back-office, **Statistiques** affiche le nombre de prêts commencés sur l’année sélectionnée par exemplaire actuellement enregistré, ainsi que les dix œuvres les plus empruntées sur cette période. La liste des œuvres jamais empruntées couvre tout l’historique.
+
+## Importer des notices Open Library
+
+Dans le back-office, ouvrez **Importer par ISBN**. Saisissez de 1 à 20 ISBN-10 ou ISBN-13, un par ligne. Après la recherche, vérifiez les notices, complétez les données manquantes et confirmez les lignes à enregistrer.
+
+Pour ajouter une édition à une œuvre déjà au catalogue, indiquez son identifiant. Un ISBN déjà enregistré est signalé dans l’aperçu et son édition peut être consultée depuis le lien proposé. Les notices peuvent inclure une couverture affichée sur la fiche publique.

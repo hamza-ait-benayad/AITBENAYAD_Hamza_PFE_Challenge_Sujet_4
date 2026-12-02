@@ -18,3 +18,5 @@ services:
 
     App\Service\LoanService: ~
     App\Service\ReservationService: ~
+    App\Service\OpenLibraryClient: ~
+    App\Service\CatalogueImportService: ~

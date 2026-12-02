@@ -14,6 +14,9 @@
     {% for edition in editions %}
         <section>
             <h3>{{ edition.publisher }} ({{ edition.publicationYear }})</h3>
+            {% if edition.coverUrl %}
+                <img src="{{ edition.coverUrl }}" alt="Couverture de {{ work.title }}" width="100" loading="lazy" referrerpolicy="no-referrer">
+            {% endif %}
             {% if edition.isbn %}
                 <p>ISBN {{ edition.isbn }}</p>
             {% endif %}
