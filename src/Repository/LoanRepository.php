@@ -33,6 +33,30 @@ final class LoanRepository extends ServiceEntityRepository
         return $this->count(['member' => $memberId, 'returnedOn' => null]);
     }
 
+    /** @return array{total: int, topWorks: list<array{id: int, title: string, loans: string|int}>} */
+    public function catalogueStatistics(int $year): array
+    {
+        $loans = $this->createQueryBuilder('loan')
+            ->where('loan.borrowedOn >= :start AND loan.borrowedOn < :end')
+            ->setParameter('start', new \DateTimeImmutable(sprintf('%04d-01-01', $year)))
+            ->setParameter('end', new \DateTimeImmutable(sprintf('%04d-01-01', $year + 1)));
+
+        return [
+            'total' => (int) (clone $loans)->select('COUNT(loan.id)')->getQuery()->getSingleScalarResult(),
+            'topWorks' => $loans->select('work.id AS id', 'work.title AS title', 'COUNT(loan.id) AS loans')
+                ->join('loan.copy', 'copy')
+                ->join('copy.edition', 'edition')
+                ->join('edition.work', 'work')
+                ->groupBy('work.id', 'work.title')
+                ->orderBy('loans', 'DESC')
+                ->addOrderBy('work.title', 'ASC')
+                ->addOrderBy('work.id', 'ASC')
+                ->setMaxResults(10)
+                ->getQuery()
+                ->getArrayResult(),
+        ];
+    }
+
     /** @return list<Loan> */
     public function findForMember(Member $member): array
     {

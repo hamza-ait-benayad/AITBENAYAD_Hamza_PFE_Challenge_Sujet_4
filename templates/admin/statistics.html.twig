@@ -1,0 +1,68 @@
+{% extends 'admin/base.html.twig' %}
+
+{% block content %}
+    <h1>{{ title }}</h1>
+    <form method="get" action="{{ path('admin_statistics') }}">
+        <label for="statistics-year">Année des emprunts</label>
+        <input id="statistics-year" name="year" type="number" min="1000" max="9998" value="{{ year }}" required>
+        <button type="submit">Afficher</button>
+    </form>
+
+    <section aria-labelledby="turnover">
+        <h2 id="turnover">Taux de rotation</h2>
+        {% if turnover is not null %}
+            <p><strong>{{ turnover|number_format(2, ',', ' ') }}</strong> prêts par exemplaire.</p>
+            <p>{{ loanCount }} {{ loanCount == 1 ? 'prêt commencé' : 'prêts commencés' }} en {{ year }} pour {{ copyCount }} {{ copyCount == 1 ? 'exemplaire enregistré' : 'exemplaires enregistrés' }} aujourd’hui.</p>
+        {% else %}
+            <p>Aucun exemplaire enregistré. Le taux de rotation ne peut pas être calculé.</p>
+        {% endif %}
+    </section>
+
+    <section aria-labelledby="most-borrowed">
+        <h2 id="most-borrowed">Œuvres les plus empruntées en {{ year }}</h2>
+        {% if topWorks %}
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr><th scope="col">Œuvre</th><th scope="col">Nombre de prêts</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for work in topWorks %}
+                            <tr>
+                                <td><a href="{{ path('catalogue_show', {id: work.id}) }}">{{ work.title }}</a></td>
+                                <td>{{ work.loans }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p>Aucun prêt enregistré pour cette année.</p>
+        {% endif %}
+    </section>
+
+    <section aria-labelledby="never-borrowed">
+        <h2 id="never-borrowed">Œuvres jamais empruntées</h2>
+        {% if neverBorrowed.works %}
+            <p>{{ neverBorrowed.total }} {{ neverBorrowed.total == 1 ? 'œuvre' : 'œuvres' }}, toutes années confondues.</p>
+            <ul>
+                {% for work in neverBorrowed.works %}
+                    <li><a href="{{ path('catalogue_show', {id: work.id}) }}">{{ work.title }}</a></li>
+                {% endfor %}
+            </ul>
+            {% if neverBorrowed.lastPage > 1 %}
+                <nav class="pagination" aria-label="Pagination des œuvres jamais empruntées">
+                    {% if neverBorrowed.page > 1 %}
+                        <a href="{{ path('admin_statistics', {year: year, page: neverBorrowed.page - 1}) }}">Précédente</a>
+                    {% endif %}
+                    <span>Page {{ neverBorrowed.page }} sur {{ neverBorrowed.lastPage }}</span>
+                    {% if neverBorrowed.page < neverBorrowed.lastPage %}
+                        <a href="{{ path('admin_statistics', {year: year, page: neverBorrowed.page + 1}) }}">Suivante</a>
+                    {% endif %}
+                </nav>
+            {% endif %}
+        {% else %}
+            <p>Aucune œuvre dans cette catégorie.</p>
+        {% endif %}
+    </section>
+{% endblock %}

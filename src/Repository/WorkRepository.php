@@ -6,9 +6,11 @@ namespace App\Repository;
 
 use App\Entity\Contribution;
 use App\Entity\Edition;
+use App\Entity\Loan;
 use App\Entity\Work;
 use App\Enum\DocumentFormat;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
 /** @extends ServiceEntityRepository<Work> */
@@ -22,7 +24,6 @@ final class WorkRepository extends ServiceEntityRepository
     /** @return array{works: list<Work>, page: int, lastPage: int, total: int} */
     public function searchCatalogue(string $search, ?DocumentFormat $format, int $page): array
     {
-        $pageSize = 25;
         $works = $this->createQueryBuilder('work');
         if ($format !== null) {
             $works->andWhere('work.format = :format')->setParameter('format', $format->value);
@@ -55,6 +56,28 @@ final class WorkRepository extends ServiceEntityRepository
             $works->andWhere($matches)->setParameter('search', '%'.$literal.'%');
         }
 
+        return $this->paginate($works, $page);
+    }
+
+    /** @return array{works: list<Work>, page: int, lastPage: int, total: int} */
+    public function findNeverBorrowed(int $page): array
+    {
+        $borrowed = $this->getEntityManager()->createQueryBuilder()
+            ->select('1')
+            ->from(Loan::class, 'loan')
+            ->join('loan.copy', 'copy')
+            ->join('copy.edition', 'edition')
+            ->where('edition.work = work');
+        $works = $this->createQueryBuilder('work')
+            ->where('NOT EXISTS ('.$borrowed->getDQL().')');
+
+        return $this->paginate($works, $page);
+    }
+
+    /** @return array{works: list<Work>, page: int, lastPage: int, total: int} */
+    private function paginate(QueryBuilder $works, int $page): array
+    {
+        $pageSize = 25;
         $total = (int) (clone $works)->select('COUNT(work.id)')->getQuery()->getSingleScalarResult();
         $lastPage = max(1, (int) ceil($total / $pageSize));
         $page = min(max(1, $page), $lastPage);

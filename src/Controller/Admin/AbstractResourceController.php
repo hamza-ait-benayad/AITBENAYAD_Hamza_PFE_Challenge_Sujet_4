@@ -19,7 +19,7 @@ abstract class AbstractResourceController extends AbstractController
 {
     private const PAGE_SIZE = 25;
 
-    private const NAVIGATION = [
+    public const NAVIGATION = [
         'admin_branch' => 'Sites',
         'admin_work' => 'Œuvres',
         'admin_contributor' => 'Contributeurs',

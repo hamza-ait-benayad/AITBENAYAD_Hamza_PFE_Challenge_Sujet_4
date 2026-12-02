@@ -224,6 +224,7 @@ try {
     expect($send($anonymous, '/espace-adherent')->getStatusCode() === 302, 'The member area must require login.');
     $memberSession = $login('MEMBER');
     expect($send($memberSession, '/admin')->getStatusCode() === 403, 'Members should not reach the back office.');
+    expect($send($memberSession, '/admin/statistiques')->getStatusCode() === 403, 'Members should not see staff statistics.');
     $memberHome = $send($memberSession, '/');
     expect(str_contains($memberHome->getContent(), 'href="/espace-adherent"'), 'Members should be able to open their dashboard from home.');
     $emptyMemberArea = $send($memberSession, '/espace-adherent');
@@ -359,6 +360,17 @@ try {
     expect($db->fetchOne('SELECT condition_status FROM copy WHERE id = ?', [$copies[0]]) === 'lost', 'The loss was not saved.');
     expect((int) $db->fetchOne('SELECT late_penalty_cents FROM loan WHERE id = ?', [$lostId]) === 0, 'A closure on the due date must carry no penalty.');
     reject($service, $copies[0], $members[4], new DateTimeImmutable('2027-02-01'), 'copy');
+
+    insert($db, 'loan', [
+        'copy_id' => $copies[7], 'member_id' => $members[4],
+        'borrowed_on' => '9971-12-31', 'due_on' => '9972-01-14', 'returned_on' => '9972-01-01',
+    ]);
+    $response = $send($session, '/admin/statistiques?year=9971');
+    expect($response->getStatusCode() === 200, 'Staff statistics should open.');
+    [$turnoverAndRanking, $neverBorrowed] = explode('id="never-borrowed"', $response->getContent(), 2);
+    expect(str_contains($turnoverAndRanking, '1 prêt commencé en 9971'), 'Rotation should count loans by their start date.');
+    expect(str_contains($turnoverAndRanking, $catalogueLink), 'Ranking should include the borrowed work.');
+    expect(!str_contains($neverBorrowed, $catalogueLink), 'An already borrowed work should be excluded from the never-borrowed list.');
 
     echo "Loan creation, concurrency, reservations, extensions, penalties and copy condition passed.\n";
 } finally {

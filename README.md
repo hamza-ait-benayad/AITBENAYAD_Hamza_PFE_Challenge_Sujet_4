@@ -61,3 +61,5 @@ La connexion se fait via `/connexion`. Le catalogue reste public. Les bibliothé
 Dans `/catalogue`, recherchez une œuvre par titre, nom de contributeur ou ISBN. Le filtre par support et la recherche peuvent être combinés. Les résultats sont affichés par pages de 25 œuvres.
 
 Après connexion avec un compte adhérent, ouvrez **Mon espace adhérent** depuis l’accueil. Vous y trouverez vos prêts en cours et leurs échéances, vos réservations avec leur site de retrait et votre historique de prêts.
+
+Dans le back-office, **Statistiques** affiche le nombre de prêts commencés sur l’année sélectionnée par exemplaire actuellement enregistré, ainsi que les dix œuvres les plus empruntées sur cette période. La liste des œuvres jamais empruntées couvre tout l’historique.

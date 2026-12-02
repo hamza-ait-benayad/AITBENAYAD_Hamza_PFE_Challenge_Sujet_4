@@ -31,6 +31,7 @@
 <header>
     <a href="{{ path('app_home') }}">Réseau de médiathèques</a>
     <nav aria-label="Gestion">
+        <a href="{{ path('admin_statistics') }}"{% if resource == 'admin_statistics' %} aria-current="page"{% endif %}>Statistiques</a>
         {% for route, label in resources %}
             {% if route != 'admin_subscription_plan' or is_granted('ROLE_ADMIN') %}
                 <a href="{{ path(route ~ '_index') }}"{% if route == resource %} aria-current="page"{% endif %}>{{ label }}</a>
